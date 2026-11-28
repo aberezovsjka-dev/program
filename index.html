@@ -1,0 +1,3886 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>ІТ-РЕЄСТР — Система інвентаризації комп'ютерної техніки та ПЗ підрозділу</title>
+
+  <!-- Фірмова векторна іконка програми (для робочого столу, панелі завдань та вкладок) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312161F'/%3E%3Crect x='2' y='2' width='60' height='60' rx='12' fill='none' stroke='%23D4AF5A' stroke-width='2.5'/%3E%3Crect x='45' y='11' width='8' height='8' rx='2' fill='%23D4AF5A'/%3E%3Ctext x='29' y='41' text-anchor='middle' font-family='Arial, sans-serif' font-weight='800' font-size='25' fill='%23F4F3EF'%3E%D0%86%D0%A2%3C/text%3E%3C/svg%3E" />
+
+  <!-- Попередня ініціалізація теми до рендерингу DOM для уникнення мерехтіння -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('itreestr_theme_v1');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved || (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+
+  <!-- Google Fonts: Montserrat (600, 700, 800), Inter (400, 500, 600) & JetBrains Mono (500, 600) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Montserrat"', 'system-ui', 'sans-serif'],
+            sans: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- QRCode.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- jsQR CDN для розпізнавання QR-кодів із відеопотоку камери та фото/PNG -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+  <!-- Face-API CDN для 128-вимірного біометричного розпізнавання обличчя -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
+  <style>
+    /* =========================================================================
+       1. АРХІТЕКТУРА CSS-ЗМІННИХ: СВІТЛА ТА ТЕМНА БЛАГОРОДНІ ПАЛІТРИ
+       ========================================================================= */
+    :root {
+      color-scheme: light;
+      --bg-canvas: #F6F5F1;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #FAF9F6;
+      --bg-input: #FAF9F6;
+      --bg-hover: #EFECE4;
+
+      --text-primary: #12141A;
+      --text-secondary: #4A505E;
+      --text-muted: #7A8191;
+
+      --border-subtle: #E4E1D8;
+      --border-strong: #D1CDC0;
+
+      --accent-primary: #8B1538;
+      --accent-primary-hover: #6F102C;
+      --accent-primary-tint: rgba(139, 21, 56, 0.08);
+      --accent-primary-border: rgba(139, 21, 56, 0.26);
+
+      --accent-gold: #9E7B32;
+      --accent-gold-tint: rgba(158, 123, 50, 0.11);
+      --accent-gold-border: rgba(158, 123, 50, 0.30);
+
+      --header-bg: rgba(255, 255, 255, 0.92);
+      --table-head-bg: #171A23;
+      --table-head-text: #F4F3EF;
+
+      --shadow-card: 0 1px 3px rgba(18, 20, 26, 0.045), 0 1px 2px rgba(18, 20, 26, 0.025);
+      --shadow-elevated: 0 18px 38px -10px rgba(18, 20, 26, 0.16);
+
+      --status-active-text: #0F6E4A;
+      --status-active-bg: rgba(15, 110, 74, 0.09);
+      --status-active-border: rgba(15, 110, 74, 0.28);
+
+      --status-maint-text: #B45309;
+      --status-maint-bg: rgba(180, 83, 9, 0.09);
+      --status-maint-border: rgba(180, 83, 9, 0.28);
+
+      --status-reserve-text: #1D4ED8;
+      --status-reserve-bg: rgba(29, 78, 216, 0.09);
+      --status-reserve-border: rgba(29, 78, 216, 0.26);
+
+      --status-retired-text: #525866;
+      --status-retired-bg: rgba(82, 88, 102, 0.09);
+      --status-retired-border: rgba(82, 88, 102, 0.26);
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-canvas: #0B0D12;
+      --bg-surface: #12161F;
+      --bg-elevated: #181D28;
+      --bg-input: #1E2432;
+      --bg-hover: #1D2331;
+
+      --text-primary: #F4F3EF;
+      --text-secondary: #A8B0C0;
+      --text-muted: #6E778A;
+
+      --border-subtle: #242B3A;
+      --border-strong: #323B4F;
+
+      --accent-primary: #D6335C;
+      --accent-primary-hover: #E54870;
+      --accent-primary-tint: rgba(214, 51, 92, 0.15);
+      --accent-primary-border: rgba(214, 51, 92, 0.35);
+
+      --accent-gold: #D4AF5A;
+      --accent-gold-tint: rgba(212, 175, 90, 0.13);
+      --accent-gold-border: rgba(212, 175, 90, 0.34);
+
+      --header-bg: rgba(18, 22, 31, 0.92);
+      --table-head-bg: #181D28;
+      --table-head-text: #F4F3EF;
+
+      --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.32);
+      --shadow-elevated: 0 22px 46px -10px rgba(0, 0, 0, 0.72);
+
+      --status-active-text: #34D399;
+      --status-active-bg: rgba(52, 211, 153, 0.12);
+      --status-active-border: rgba(52, 211, 153, 0.32);
+
+      --status-maint-text: #FBBF24;
+      --status-maint-bg: rgba(251, 191, 36, 0.12);
+      --status-maint-border: rgba(251, 191, 36, 0.32);
+
+      --status-reserve-text: #60A5FA;
+      --status-reserve-bg: rgba(96, 165, 250, 0.12);
+      --status-reserve-border: rgba(96, 165, 250, 0.32);
+
+      --status-retired-text: #94A3B8;
+      --status-retired-bg: rgba(148, 163, 184, 0.12);
+      --status-retired-border: rgba(148, 163, 184, 0.28);
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      -webkit-tap-highlight-color: transparent;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .theme-transition,
+    .surface-canvas,
+    .surface-card,
+    .surface-elevated,
+    .surface-input,
+    .btn-burgundy,
+    .btn-obsidian,
+    .btn-ghost,
+    .btn-faceid {
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .font-display { font-family: 'Montserrat', system-ui, sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    .surface-canvas { background-color: var(--bg-canvas); }
+    .surface-card {
+      background-color: var(--bg-surface);
+      border-color: var(--border-subtle);
+      box-shadow: var(--shadow-card);
+    }
+    .surface-elevated {
+      background-color: var(--bg-elevated);
+      border-color: var(--border-subtle);
+    }
+    .surface-header {
+      background-color: var(--header-bg);
+      border-color: var(--border-subtle);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .surface-input {
+      background-color: var(--bg-input);
+      border-color: var(--border-subtle);
+      color: var(--text-primary);
+    }
+    .surface-input::placeholder { color: var(--text-muted); }
+    .surface-input:focus {
+      background-color: var(--bg-surface);
+      border-color: var(--accent-gold);
+      outline: none;
+      box-shadow: 0 0 0 3px var(--accent-gold-tint);
+    }
+
+    .text-ink { color: var(--text-primary); }
+    .text-ink-secondary { color: var(--text-secondary); }
+    .text-ink-muted { color: var(--text-muted); }
+    .text-burgundy { color: var(--accent-primary); }
+    .text-gold { color: var(--accent-gold); }
+
+    .border-hairline { border-color: var(--border-subtle); }
+    .border-hairline-strong { border-color: var(--border-strong); }
+    .border-gold-accent { border-color: var(--accent-gold); }
+
+    .divide-hairline > :not([hidden]) ~ :not([hidden]) {
+      border-color: var(--border-subtle);
+    }
+
+    .hover-surface:hover { background-color: var(--bg-hover); }
+    .hover-border-gold:hover { border-color: var(--accent-gold); }
+    .hover-border-burgundy:hover { border-color: var(--accent-primary); }
+
+    .card-noble-top {
+      position: relative;
+      overflow: hidden;
+    }
+    .card-noble-top::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      background: linear-gradient(90deg, var(--accent-primary) 0%, var(--accent-gold) 100%);
+      opacity: 0.9;
+    }
+
+    .btn-burgundy {
+      background-color: var(--accent-primary);
+      color: #FFFFFF;
+      border: 1px solid transparent;
+    }
+    .btn-burgundy:hover { background-color: var(--accent-primary-hover); }
+
+    .btn-obsidian {
+      background-color: #151923;
+      color: #F4F3EF;
+      border: 1px solid #2A3244;
+    }
+    .btn-obsidian:hover {
+      background-color: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #FFFFFF;
+    }
+
+    .btn-ghost {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+    }
+    .btn-ghost:hover {
+      background-color: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn-burgundy-tint {
+      background-color: var(--accent-primary-tint);
+      color: var(--accent-primary);
+      border: 1px solid var(--accent-primary-border);
+    }
+    .btn-burgundy-tint:hover {
+      background-color: var(--accent-primary);
+      color: #FFFFFF;
+    }
+
+    .btn-faceid {
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--accent-gold-border);
+    }
+    .btn-faceid:hover {
+      background-color: var(--accent-gold-tint);
+      border-color: var(--accent-gold);
+    }
+
+    .badge-gold {
+      background-color: var(--accent-gold-tint);
+      color: var(--accent-gold);
+      border: 1px solid var(--accent-gold-border);
+    }
+
+    .badge-burgundy {
+      background-color: var(--accent-primary-tint);
+      color: var(--accent-primary);
+      border: 1px solid var(--accent-primary-border);
+    }
+
+    .status-active {
+      color: var(--status-active-text);
+      background-color: var(--status-active-bg);
+      border: 1px solid var(--status-active-border);
+    }
+    .status-maint {
+      color: var(--status-maint-text);
+      background-color: var(--status-maint-bg);
+      border: 1px solid var(--status-maint-border);
+    }
+    .status-reserve {
+      color: var(--status-reserve-text);
+      background-color: var(--status-reserve-bg);
+      border: 1px solid var(--status-reserve-border);
+    }
+    .status-retired {
+      color: var(--status-retired-text);
+      background-color: var(--status-retired-bg);
+      border: 1px solid var(--status-retired-border);
+    }
+
+    .nav-item {
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      font-weight: 500;
+    }
+    .nav-item:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .nav-item.active {
+      background-color: var(--accent-primary-tint);
+      color: var(--accent-primary);
+      border-color: var(--accent-primary-border);
+      font-weight: 600;
+    }
+
+    .table-header-row {
+      background-color: var(--table-head-bg);
+      color: var(--table-head-text);
+      border-bottom: 2px solid var(--accent-gold);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-canvas); }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent-gold); }
+
+    .executive-grid {
+      background-size: 40px 40px;
+      background-image:
+        linear-gradient(to right, rgba(212, 175, 90, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(212, 175, 90, 0.055) 1px, transparent 1px);
+    }
+
+    /* =========================================================================
+       СТАРТОВА ЗАСТАВКА-АНІМАЦІЯ ЛОГОТИПА ПРИ ВІДКРИТТІ ПРОГРАМИ
+       ========================================================================= */
+    @keyframes splashLogoEntrance {
+      0% {
+        opacity: 0;
+        transform: scale(0.72) translateY(14px);
+        box-shadow: 0 0 0 rgba(212, 175, 90, 0);
+      }
+      55% {
+        opacity: 1;
+        transform: scale(1.04) translateY(0);
+        box-shadow: 0 0 42px rgba(212, 175, 90, 0.34), 0 0 70px rgba(139, 21, 56, 0.25);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+        box-shadow: 0 0 28px rgba(212, 175, 90, 0.22), 0 0 54px rgba(139, 21, 56, 0.18);
+      }
+    }
+
+    @keyframes splashOrbitSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes splashOrbitReverse {
+      0% { transform: rotate(360deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    @keyframes splashGoldSquareGlow {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 6px rgba(212, 175, 90, 0.65);
+      }
+      50% {
+        transform: scale(1.24);
+        box-shadow: 0 0 18px rgba(212, 175, 90, 1);
+      }
+    }
+
+    @keyframes splashTextSlideUp {
+      0% {
+        opacity: 0;
+        transform: translateY(12px);
+        letter-spacing: 0.24em;
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+        letter-spacing: 0.14em;
+      }
+    }
+
+    @keyframes splashProgressRun {
+      0% { width: 0%; }
+      35% { width: 46%; }
+      72% { width: 84%; }
+      100% { width: 100%; }
+    }
+
+    .splash-logo-box {
+      animation: splashLogoEntrance 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .splash-orbit-outer {
+      animation: splashOrbitSpin 5s linear infinite;
+    }
+
+    .splash-orbit-inner {
+      animation: splashOrbitReverse 3.6s linear infinite;
+    }
+
+    .splash-gold-dot {
+      animation: splashGoldSquareGlow 1.5s ease-in-out infinite;
+    }
+
+    .splash-title-reveal {
+      opacity: 0;
+      animation: splashTextSlideUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards;
+    }
+
+    .splash-sub-reveal {
+      opacity: 0;
+      animation: fadeIn 0.6s ease 0.52s forwards;
+    }
+
+    .splash-bar-fill {
+      animation: splashProgressRun 1.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes laserSweep {
+      0%, 100% { top: 12%; opacity: 0.95; }
+      50% { top: 84%; opacity: 1; }
+    }
+    .laser-beam {
+      animation: laserSweep 2.4s ease-in-out infinite;
+    }
+
+    @keyframes facePulseRing {
+      0% { transform: scale(0.96); opacity: 0.7; }
+      50% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(0.96); opacity: 0.7; }
+    }
+    .face-ring-pulse {
+      animation: facePulseRing 1.8s ease-in-out infinite;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .animate-toast {
+      animation: slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .qr-safe-surface {
+      background-color: #FFFFFF !important;
+      color: #0B0D12 !important;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #D1CDC0;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    .qr-box {
+      background-color: #FFFFFF !important;
+    }
+
+    .qr-box img,
+    .qr-box canvas,
+    .qr-box svg {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain;
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #0B0D12 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #app-splash-screen,
+      #main-ui,
+      #toast-container,
+      #modal-backdrop {
+        display: none !important;
+      }
+      #print-sheet {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        padding: 18px;
+        width: 100%;
+      }
+      .print-label-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1.5px solid #12141A !important;
+        border-top: 4px solid #8B1538 !important;
+        border-radius: 6px;
+        padding: 14px;
+        background: #FFFFFF !important;
+        color: #12141A !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- ===================================================================== -->
+  <!-- 0. СТАРТОВА ЗАСТАВКА-АНІМАЦІЯ ПРИ ВІДКРИТТІ ПРОГРАМИ «ІТ-РЕЄСТР»      -->
+  <!-- ===================================================================== -->
+  <div
+    id="app-splash-screen"
+    onclick="dismissSplashScreen()"
+    title="Натисніть, щоб одразу перейти до роботи"
+    class="fixed inset-0 z-[200] bg-[#0B0D12] executive-grid flex flex-col items-center justify-center p-6 select-none cursor-pointer transition-all duration-500 ease-out"
+  >
+    <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#8B1538] via-[#D4AF5A] to-[#D6335C]"></div>
+
+    <div class="flex flex-col items-center text-center max-w-sm w-full">
+      <div class="relative w-36 h-36 flex items-center justify-center mb-7">
+        <div class="splash-orbit-outer absolute inset-0 rounded-full border border-dashed border-[#D4AF5A]/35"></div>
+        <div class="splash-orbit-inner absolute inset-3 rounded-full border-2 border-transparent border-t-[#D4AF5A] border-b-[#D6335C]/80"></div>
+
+        <div class="splash-logo-box w-20 h-20 bg-[#12161F] border border-[#323B4F] rounded-2xl flex items-center justify-center relative">
+          <span class="splash-gold-dot w-3.5 h-3.5 bg-[#D4AF5A] absolute top-2.5 right-2.5 rounded-[3px]"></span>
+          <span class="font-display font-extrabold text-3xl tracking-tight text-[#F4F3EF]">ІТ</span>
+        </div>
+      </div>
+
+      <div class="splash-title-reveal font-display font-extrabold text-2xl sm:text-3xl uppercase text-[#F4F3EF]">
+        ІТ-РЕЄСТР
+      </div>
+
+      <div class="splash-sub-reveal font-mono text-[11px] uppercase tracking-[0.2em] text-[#D4AF5A] mt-2">
+        ENTERPRISE ASSET CONTROL
+      </div>
+
+      <div class="w-60 h-1.5 bg-[#181D28] border border-[#242B3A] rounded-full overflow-hidden mt-8">
+        <div class="splash-bar-fill h-full bg-gradient-to-r from-[#8B1538] via-[#D4AF5A] to-[#D6335C] rounded-full"></div>
+      </div>
+
+      <div id="splash-status-text" class="font-mono text-[11px] text-[#A8B0C0] mt-3">
+        Ініціалізація захищеного контуру...
+      </div>
+    </div>
+
+    <div class="absolute bottom-6 font-mono text-[10px] uppercase tracking-widest text-[#6E778A]">
+      ПІДРОЗДІЛ ІТ • СИСТЕМА ІНВЕНТАРИЗАЦІЇ
+    </div>
+  </div>
+
+  <!-- Контейнер сповіщень (Toast) -->
+  <div id="toast-container" class="fixed top-5 right-5 left-5 sm:left-auto z-[120] flex flex-col gap-2.5 sm:w-96 pointer-events-none"></div>
+
+  <!-- Аркуш для друку QR-етикеток -->
+  <div id="print-sheet" class="hidden"></div>
+
+  <!-- Модальне вікно універсального призначення -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-[100] bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto" onclick="handleBackdropClick(event)">
+    <div id="modal-container" class="w-full max-w-2xl surface-card card-noble-top rounded-2xl border border-hairline shadow-2xl overflow-hidden my-auto animate-fade-in">
+      <div class="px-6 py-4 border-b border-hairline flex items-center justify-between gap-4 surface-elevated">
+        <div>
+          <div id="modal-subtitle" class="font-mono text-[11px] uppercase tracking-widest text-gold font-semibold">КАРТКА РЕЄСТРУ</div>
+          <h3 id="modal-title" class="font-display font-extrabold text-lg text-ink tracking-tight">Заголовок</h3>
+        </div>
+        <button type="button" onclick="closeModal()" aria-label="Закрити вікно" class="w-9 h-9 rounded-lg btn-ghost flex items-center justify-center text-ink-secondary hover:text-burgundy cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 max-h-[78vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Головна оболонка застосунку -->
+  <div id="main-ui" class="min-h-screen">
+
+    <!-- ===================================================================== -->
+    <!-- 1. ДВОКОЛОНКОВА СТОРІНКА АВТОРИЗАЦІЇ                                  -->
+    <!-- ===================================================================== -->
+    <section id="login-screen" class="min-h-screen flex flex-col lg:flex-row surface-canvas relative">
+
+      <div class="fixed top-4 right-4 sm:top-6 sm:right-6 z-30">
+        <button
+          type="button"
+          onclick="toggleTheme()"
+          aria-label="Перемкнути тему оформлення"
+          class="theme-toggle-btn h-10 px-3.5 rounded-lg surface-card border border-hairline hover-border-gold text-ink font-display text-[11px] font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+        >
+          <i data-lucide="moon" class="theme-icon w-4 h-4 text-gold"></i>
+          <span class="theme-label">Темна тема</span>
+        </button>
+      </div>
+
+      <div class="w-full lg:w-[48%] xl:w-[46%] bg-[#0B0D12] executive-grid text-[#F4F3EF] px-7 py-10 sm:px-12 lg:px-14 lg:py-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[#242B3A] relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#8B1538] via-[#D4AF5A] to-[#D6335C]"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 pr-28 lg:pr-0">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 bg-[#12161F] border border-[#323B4F] rounded-lg flex items-center justify-center relative shadow-inner">
+              <span class="w-2.5 h-2.5 bg-[#D4AF5A] absolute top-1.5 right-1.5 rounded-[2px]"></span>
+              <span class="font-display font-extrabold text-sm tracking-tight text-[#F4F3EF]">ІТ</span>
+            </div>
+            <div>
+              <div class="font-display font-extrabold text-sm tracking-wider uppercase text-[#F4F3EF]">ІТ-РЕЄСТР</div>
+              <div class="font-mono text-[11px] text-[#D4AF5A]">ENTERPRISE ASSET CONTROL</div>
+            </div>
+          </div>
+
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#12161F] border border-[#242B3A] font-mono text-[11px] text-[#A8B0C0]">
+            <span class="w-2 h-2 rounded-full bg-[#D4AF5A]"></span>
+            <span>ПІДРОЗДІЛ ІТ • СИСТЕМА АКТИВНА</span>
+          </span>
+        </div>
+
+        <div class="my-10 lg:my-auto space-y-8 max-w-xl">
+          <div class="space-y-4">
+            <div class="inline-flex items-center gap-2.5 font-mono text-xs uppercase tracking-widest text-[#D4AF5A] font-semibold">
+              <span class="w-7 h-[2px] bg-[#D4AF5A]"></span>
+              <span>КОРПОРАТИВНИЙ СТАНДАРТ ІНВЕНТАРИЗАЦІЇ</span>
+            </div>
+            <h1 class="font-display font-extrabold text-2xl sm:text-3xl xl:text-[34px] text-[#F4F3EF] tracking-tight leading-[1.18] uppercase">
+              СИСТЕМА ОБЛІКУ КОМП'ЮТЕРНОЇ ТЕХНІКИ ТА ПЗ ПІДРОЗДІЛУ
+            </h1>
+            <p class="text-sm text-[#A8B0C0] leading-relaxed max-w-lg">
+              Єдиний захищений контур паспортизації апаратних активів, генерації та оптичного сканування QR-міток, обліку ліцензійного ПЗ і сервісного контролю.
+            </p>
+          </div>
+
+          <div class="space-y-4 pt-6 border-t border-[#D4AF5A]/30">
+            <div class="flex items-start gap-4">
+              <span class="font-display font-extrabold text-sm text-[#D4AF5A] pt-0.5">01.</span>
+              <div>
+                <h2 class="font-display font-bold text-sm text-[#F4F3EF] uppercase tracking-wide">Паспортизація техніки</h2>
+                <p class="text-xs text-[#A8B0C0] mt-0.5 leading-relaxed">Повний паспорт кожної робочої станції, ноутбука, монітора, сервера та периферійного пристрою з балансовою вартістю.</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-4">
+              <span class="font-display font-extrabold text-sm text-[#D4AF5A] pt-0.5">02.</span>
+              <div>
+                <h2 class="font-display font-bold text-sm text-[#F4F3EF] uppercase tracking-wide">QR-маркування та польовий аудит</h2>
+                <p class="text-xs text-[#A8B0C0] mt-0.5 leading-relaxed">3-режимний QR-сканер (жива камера, фото/PNG, симуляція), підтвердження наявності на місці та друк етикеток.</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-4">
+              <span class="font-display font-extrabold text-sm text-[#D4AF5A] pt-0.5">03.</span>
+              <div>
+                <h2 class="font-display font-bold text-sm text-[#F4F3EF] uppercase tracking-wide">Ліцензійний контроль ПЗ та ТО</h2>
+                <p class="text-xs text-[#A8B0C0] mt-0.5 leading-relaxed">Облік ключів активації, контроль термінів підписок та хронологічний журнал ремонтів і сервісних робіт.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-6 border-t border-[#242B3A] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#6E778A]">
+          <span>РЕЄСТР МАТЕРІАЛЬНИХ ТА НЕМАТЕРІАЛЬНИХ АКТИВІВ</span>
+          <span class="text-[#D4AF5A]/80">UTF-8 • CSV • FACE-ID 128D</span>
+        </div>
+      </div>
+
+      <div class="w-full lg:w-[52%] xl:w-[54%] surface-canvas px-6 py-12 sm:px-12 lg:px-16 flex flex-col justify-center">
+        <div class="w-full max-w-[440px] mx-auto surface-card card-noble-top rounded-2xl border border-hairline p-6 sm:p-8 animate-fade-in">
+          <div class="mb-7">
+            <div class="font-mono text-xs uppercase tracking-widest text-gold font-semibold mb-1.5">
+              АВТОРИЗАЦІЯ СПІВРОБІТНИКА
+            </div>
+            <h2 class="font-display font-extrabold text-2xl sm:text-[26px] text-ink tracking-tight">
+              Вхід до робочого кабінету
+            </h2>
+            <p class="text-sm text-ink-secondary mt-1.5 leading-relaxed">
+              Введіть персональний службовий Email або логін та пароль доступу або скористайтеся біометрією Face ID.
+            </p>
+          </div>
+
+          <div id="login-error" class="hidden mb-5 p-3.5 rounded-lg badge-burgundy text-sm flex items-start gap-2.5">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5 text-burgundy"></i>
+            <span id="login-error-text" class="leading-snug font-medium">Невірний логін або пароль.</span>
+          </div>
+
+          <form id="login-form" class="space-y-4" novalidate>
+            <div>
+              <label for="login-email" class="block font-display text-[11px] font-bold uppercase tracking-widest text-ink-secondary mb-2">
+                Службовий Email або логін
+              </label>
+              <input
+                type="text"
+                id="login-email"
+                autocomplete="username"
+                placeholder="user@it-dept.ua"
+                class="w-full h-11 px-3.5 rounded-lg surface-input border text-sm"
+              />
+            </div>
+
+            <div>
+              <label for="login-password" class="block font-display text-[11px] font-bold uppercase tracking-widest text-ink-secondary mb-2">
+                Пароль доступу
+              </label>
+              <div class="relative">
+                <input
+                  type="password"
+                  id="login-password"
+                  autocomplete="current-password"
+                  placeholder="••••••••"
+                  class="w-full h-11 pl-3.5 pr-11 rounded-lg surface-input border text-sm"
+                />
+                <button
+                  type="button"
+                  id="toggle-login-password"
+                  aria-label="Показати або приховати пароль"
+                  class="absolute inset-y-0 right-0 px-3.5 flex items-center text-ink-muted hover:text-ink transition cursor-pointer"
+                >
+                  <i data-lucide="eye" id="login-eye-icon" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-0.5">
+              <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  id="login-remember"
+                  checked
+                  class="w-4 h-4 rounded accent-[#8B1538]"
+                />
+                <span class="text-sm text-ink-secondary">Запам'ятати мене</span>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full h-12 px-5 rounded-lg btn-burgundy font-display font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              <span>Увійти в систему</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </form>
+
+          <div class="my-5 flex items-center gap-3">
+            <div class="h-px flex-1 bg-[var(--border-subtle)]"></div>
+            <span class="font-display text-[10px] font-bold uppercase tracking-widest text-ink-muted">або біометрія</span>
+            <div class="h-px flex-1 bg-[var(--border-subtle)]"></div>
+          </div>
+
+          <button
+            type="button"
+            onclick="handleFaceIDLogin()"
+            class="w-full h-12 px-5 rounded-lg btn-faceid font-display font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-3 cursor-pointer group"
+          >
+            <svg class="w-5 h-5 text-gold shrink-0 transition-transform group-hover:scale-105" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 3H5a2 2 0 0 0-2 2v2" />
+              <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+              <path d="M17 21h2a2 2 0 0 0 2-2v-2" />
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+              <path d="M9 9v1" />
+              <path d="M15 9v1" />
+              <path d="M12 9v3h-1" />
+              <path d="M9 15c.83.67 1.83 1 3 1s2.17-.33 3-1" />
+            </svg>
+            <span>Увійти за Face ID</span>
+            <span id="faceid-status-pill" class="font-mono text-[10px] px-2 py-0.5 rounded badge-gold"></span>
+          </button>
+
+          <div class="mt-6 pt-5 border-t border-hairline flex items-center gap-2.5 text-xs text-ink-muted">
+            <i data-lucide="shield-check" class="w-4 h-4 text-gold shrink-0"></i>
+            <span>Доступ надається лише зареєстрованому власнику профілю.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 2. ГОЛОВНИЙ РОБОЧИЙ ПРОСТІР ЗАСТОСУНКУ                                -->
+    <!-- ===================================================================== -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row surface-canvas">
+
+      <!-- ФІКСОВАНА БІЧНА ПАНЕЛЬ НА ПК (276px) -->
+      <aside class="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:w-[276px] surface-card border-r border-hairline flex-col justify-between z-30">
+        <div>
+          <div class="h-[68px] px-6 border-b border-hairline flex items-center gap-3.5">
+            <div class="w-9 h-9 bg-[#12161F] border border-[#323B4F] rounded-lg flex items-center justify-center relative shrink-0">
+              <span class="w-2 h-2 bg-[#D4AF5A] absolute top-1.5 right-1.5 rounded-[1px]"></span>
+              <span class="font-display font-extrabold text-xs text-[#F4F3EF] tracking-tight">ІТ</span>
+            </div>
+            <div class="min-w-0">
+              <div class="font-display font-extrabold text-sm tracking-wider uppercase text-ink truncate">ІТ-РЕЄСТР</div>
+              <div class="font-mono text-[10px] text-gold truncate">ASSET GOVERNANCE</div>
+            </div>
+          </div>
+
+          <div class="p-4 space-y-6">
+            <div>
+              <div class="px-3 mb-2 font-display text-[10px] font-bold uppercase tracking-widest text-ink-muted">
+                Аналітика та Облік
+              </div>
+              <nav class="space-y-1" aria-label="Головна навігація">
+                <button type="button" data-nav="dashboard" onclick="navigateTo('dashboard')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm transition cursor-pointer">
+                  <span class="flex items-center gap-3">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+                    <span>Огляд підрозділу</span>
+                  </span>
+                </button>
+
+                <button type="button" data-nav="hardware" onclick="navigateTo('hardware')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm transition cursor-pointer">
+                  <span class="flex items-center gap-3">
+                    <i data-lucide="monitor-smartphone" class="w-4 h-4 shrink-0"></i>
+                    <span>Комп'ютерна техніка</span>
+                  </span>
+                  <span id="nav-badge-hardware" class="font-mono text-xs px-2 py-0.5 rounded surface-elevated text-ink-secondary border border-hairline">0</span>
+                </button>
+
+                <button type="button" data-nav="qr" onclick="navigateTo('qr')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm transition cursor-pointer">
+                  <span class="flex items-center gap-3">
+                    <i data-lucide="qr-code" class="w-4 h-4 shrink-0"></i>
+                    <span>QR-мітки та Сканер</span>
+                  </span>
+                </button>
+              </nav>
+            </div>
+
+            <div>
+              <div class="px-3 mb-2 font-display text-[10px] font-bold uppercase tracking-widest text-ink-muted">
+                Ресурси та Сервіс
+              </div>
+              <nav class="space-y-1">
+                <button type="button" data-nav="software" onclick="navigateTo('software')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm transition cursor-pointer">
+                  <span class="flex items-center gap-3">
+                    <i data-lucide="key-round" class="w-4 h-4 shrink-0"></i>
+                    <span>Ліцензії та ПЗ</span>
+                  </span>
+                  <span id="nav-badge-software" class="font-mono text-xs px-2 py-0.5 rounded surface-elevated text-ink-secondary border border-hairline">0</span>
+                </button>
+
+                <button type="button" data-nav="maintenance" onclick="navigateTo('maintenance')" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm transition cursor-pointer">
+                  <span class="flex items-center gap-3">
+                    <i data-lucide="wrench" class="w-4 h-4 shrink-0"></i>
+                    <span>Журнал обслуговування</span>
+                  </span>
+                  <span id="nav-badge-maintenance" class="font-mono text-xs px-2 py-0.5 rounded surface-elevated text-ink-secondary border border-hairline">0</span>
+                </button>
+              </nav>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-4 border-t border-hairline surface-elevated space-y-2.5">
+          <div class="flex items-center gap-3">
+            <div id="sidebar-user-avatar" class="w-9 h-9 rounded-lg bg-[#12161F] border border-[#D4AF5A]/50 text-[#D4AF5A] font-display font-bold text-xs flex items-center justify-center shrink-0">
+              КО
+            </div>
+            <div class="min-w-0 flex-1">
+              <div id="sidebar-user-name" class="text-sm font-semibold text-ink truncate">Ковальчук О. С.</div>
+              <div id="sidebar-user-role" class="text-xs text-ink-muted truncate">Адміністратор підрозділу</div>
+            </div>
+          </div>
+
+          <button type="button" onclick="openFaceIDSettingsModal()" class="w-full py-2 px-3 rounded-lg btn-faceid font-display text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="scan-face" class="w-3.5 h-3.5 text-gold"></i>
+            <span>Налаштувати Face ID</span>
+          </button>
+
+          <button type="button" onclick="logoutUser()" class="w-full py-2 px-3 rounded-lg btn-ghost hover-border-burgundy text-ink-secondary hover:text-burgundy font-display text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Завершити сесію</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- МОБІЛЬНЕ ВИСУВНЕ МЕНЮ (< 1024px) -->
+      <div id="mobile-drawer-overlay" onclick="closeMobileDrawer()" class="lg:hidden fixed inset-0 z-40 hidden bg-black/60 backdrop-blur-[1px]"></div>
+      <aside id="mobile-drawer" class="lg:hidden fixed inset-y-0 left-0 z-50 w-72 surface-card border-r border-hairline transform -translate-x-full transition-transform duration-200 flex flex-col justify-between">
+        <div>
+          <div class="h-16 px-5 border-b border-hairline flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 bg-[#12161F] border border-[#323B4F] rounded-lg flex items-center justify-center relative">
+                <span class="w-1.5 h-1.5 bg-[#D4AF5A] absolute top-1 right-1 rounded-[1px]"></span>
+                <span class="font-display font-extrabold text-xs text-[#F4F3EF]">ІТ</span>
+              </div>
+              <div>
+                <div class="font-display font-extrabold text-sm tracking-wider uppercase text-ink">ІТ-РЕЄСТР</div>
+                <div class="font-mono text-[10px] text-gold">ASSET GOVERNANCE</div>
+              </div>
+            </div>
+            <button type="button" onclick="closeMobileDrawer()" aria-label="Закрити меню" class="w-8 h-8 rounded-lg btn-ghost flex items-center justify-center text-ink-secondary">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="p-4 space-y-5">
+            <div>
+              <div class="px-3 mb-2 font-display text-[10px] font-bold uppercase tracking-widest text-ink-muted">Навігація</div>
+              <nav class="space-y-1">
+                <button type="button" data-nav="dashboard" onclick="navigateTo('dashboard'); closeMobileDrawer();" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm">
+                  <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                  <span>Огляд підрозділу</span>
+                </button>
+                <button type="button" data-nav="hardware" onclick="navigateTo('hardware'); closeMobileDrawer();" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm">
+                  <span class="flex items-center gap-3">
+                    <i data-lucide="monitor-smartphone" class="w-4 h-4"></i>
+                    <span>Комп'ютерна техніка</span>
+                  </span>
+                  <span id="mobile-badge-hardware" class="font-mono text-xs px-2 py-0.5 rounded surface-elevated border border-hairline">0</span>
+                </button>
+                <button type="button" data-nav="qr" onclick="navigateTo('qr'); closeMobileDrawer();" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm">
+                  <i data-lucide="qr-code" class="w-4 h-4"></i>
+                  <span>QR-мітки та Сканер</span>
+                </button>
+                <button type="button" data-nav="software" onclick="navigateTo('software'); closeMobileDrawer();" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm">
+                  <span class="flex items-center gap-3">
+                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                    <span>Ліцензії та ПЗ</span>
+                  </span>
+                  <span id="mobile-badge-software" class="font-mono text-xs px-2 py-0.5 rounded surface-elevated border border-hairline">0</span>
+                </button>
+                <button type="button" data-nav="maintenance" onclick="navigateTo('maintenance'); closeMobileDrawer();" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm">
+                  <span class="flex items-center gap-3">
+                    <i data-lucide="wrench" class="w-4 h-4"></i>
+                    <span>Журнал обслуговування</span>
+                  </span>
+                  <span id="mobile-badge-maintenance" class="font-mono text-xs px-2 py-0.5 rounded surface-elevated border border-hairline">0</span>
+                </button>
+              </nav>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-4 border-t border-hairline surface-elevated space-y-2.5">
+          <div class="flex items-center gap-3">
+            <div id="mobile-user-avatar" class="w-9 h-9 rounded-lg bg-[#12161F] border border-[#D4AF5A]/50 text-[#D4AF5A] font-display font-bold text-xs flex items-center justify-center">КО</div>
+            <div class="min-w-0 flex-1">
+              <div id="mobile-user-name" class="text-sm font-semibold text-ink truncate">Ковальчук О. С.</div>
+              <div id="mobile-user-role" class="text-xs text-ink-muted truncate">Адміністратор підрозділу</div>
+            </div>
+          </div>
+          <button type="button" onclick="closeMobileDrawer(); openFaceIDSettingsModal();" class="w-full py-2 px-3 rounded-lg btn-faceid font-display text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-2">
+            <i data-lucide="scan-face" class="w-3.5 h-3.5 text-gold"></i>
+            <span>Налаштувати Face ID</span>
+          </button>
+          <button type="button" onclick="logoutUser()" class="w-full py-2 px-3 rounded-lg btn-ghost text-burgundy font-display text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-2">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Завершити сесію</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- ОСНОВНА КОНТЕНТНА ОБЛАСТЬ -->
+      <div class="flex-1 lg:pl-[276px] flex flex-col min-w-0">
+
+        <header class="sticky top-0 z-20 h-[68px] surface-header border-b border-hairline px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <button type="button" onclick="openMobileDrawer()" aria-label="Відкрити навігацію" class="lg:hidden w-10 h-10 rounded-lg btn-ghost flex items-center justify-center text-ink shrink-0 cursor-pointer">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 font-mono text-[11px] text-ink-muted">
+                <span>ІТ-РЕЄСТР</span>
+                <span>/</span>
+                <span id="header-breadcrumb" class="text-gold font-semibold uppercase">ОГЛЯД ПІДРОЗДІЛУ</span>
+              </div>
+              <h1 id="header-page-title" class="font-display font-extrabold text-base sm:text-lg text-ink tracking-tight truncate">
+                Огляд підрозділу
+              </h1>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 shrink-0">
+            <button type="button" onclick="openHardwareModal()" class="hidden sm:inline-flex h-10 px-3.5 rounded-lg btn-burgundy font-display text-[11px] font-bold uppercase tracking-wider items-center gap-2 cursor-pointer">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Додати техніку</span>
+            </button>
+
+            <button type="button" onclick="toggleTheme()" aria-label="Перемкнути тему оформлення" class="theme-toggle-btn h-10 px-3.5 rounded-lg btn-ghost hover-border-gold text-ink font-display text-[11px] font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer">
+              <i data-lucide="moon" class="theme-icon w-4 h-4 text-gold"></i>
+              <span class="theme-label hidden md:inline">Темна тема</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6">
+
+          <!-- =============================================================== -->
+          <!-- ВКЛАДКА 1: ОГЛЯД ПІДРОЗДІЛУ (DASHBOARD)                         -->
+          <!-- =============================================================== -->
+          <section id="view-dashboard" class="space-y-6 animate-fade-in">
+            <div id="dashboard-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div class="lg:col-span-7 surface-card rounded-xl border border-hairline p-5 sm:p-6">
+                <div class="flex items-center justify-between gap-2 mb-5">
+                  <div>
+                    <div class="font-mono text-[11px] uppercase tracking-widest text-gold font-semibold">СТРУКТУРА ПАРКУ</div>
+                    <h2 class="font-display font-bold text-base text-ink">Розподіл техніки за категоріями</h2>
+                  </div>
+                  <button type="button" onclick="navigateTo('hardware')" class="text-xs font-semibold text-burgundy hover:underline cursor-pointer">
+                    До реєстру →
+                  </button>
+                </div>
+                <div id="dashboard-categories-chart" class="space-y-4"></div>
+              </div>
+
+              <div class="lg:col-span-5 surface-card rounded-xl border border-hairline p-5 sm:p-6 flex flex-col justify-between gap-6">
+                <div>
+                  <div class="font-mono text-[11px] uppercase tracking-widest text-gold font-semibold">СТАН ЕКСПЛУАТАЦІЇ</div>
+                  <h2 class="font-display font-bold text-base text-ink mb-4">Технічний стан активів</h2>
+                  <div id="dashboard-status-summary" class="grid grid-cols-2 gap-3"></div>
+                </div>
+
+                <div class="pt-4 border-t border-hairline">
+                  <div class="font-display text-[10px] font-bold uppercase tracking-widest text-ink-muted mb-3">Швидкі дії інженера</div>
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="navigateTo('qr')" class="p-3 rounded-lg surface-elevated hover-surface border border-hairline hover-border-gold text-left flex items-center gap-2.5 cursor-pointer">
+                      <i data-lucide="scan-line" class="w-4 h-4 text-gold shrink-0"></i>
+                      <span class="text-xs font-semibold text-ink">QR-сканер</span>
+                    </button>
+                    <button type="button" onclick="printAllSelectedQR(true)" class="p-3 rounded-lg surface-elevated hover-surface border border-hairline hover-border-burgundy text-left flex items-center gap-2.5 cursor-pointer">
+                      <i data-lucide="printer" class="w-4 h-4 text-burgundy shrink-0"></i>
+                      <span class="text-xs font-semibold text-ink">Друк етикеток</span>
+                    </button>
+                    <button type="button" onclick="exportHardwareCSV()" class="p-3 rounded-lg surface-elevated hover-surface border border-hairline hover-border-gold text-left flex items-center gap-2.5 cursor-pointer">
+                      <i data-lucide="file-spreadsheet" class="w-4 h-4 text-gold shrink-0"></i>
+                      <span class="text-xs font-semibold text-ink">Експорт CSV</span>
+                    </button>
+                    <button type="button" onclick="openMaintenanceModal()" class="p-3 rounded-lg surface-elevated hover-surface border border-hairline hover-border-burgundy text-left flex items-center gap-2.5 cursor-pointer">
+                      <i data-lucide="wrench" class="w-4 h-4 text-burgundy shrink-0"></i>
+                      <span class="text-xs font-semibold text-ink">Новий акт ТО</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="surface-card rounded-xl border border-hairline p-5 sm:p-6">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                  <div class="font-mono text-[11px] uppercase tracking-widest text-gold font-semibold">ХРОНОЛОГІЯ ПОДІЙ</div>
+                  <h2 class="font-display font-bold text-base text-ink">Журнал останніх змін та інвентаризації</h2>
+                </div>
+                <button type="button" onclick="resetDemoDatabase()" class="px-3 py-1.5 rounded-lg btn-ghost text-xs text-ink-secondary hover:text-burgundy cursor-pointer">
+                  Скинути демо-дані
+                </button>
+              </div>
+              <div id="dashboard-audit-log" class="divide-y divide-hairline"></div>
+            </div>
+          </section>
+
+          <!-- =============================================================== -->
+          <!-- ВКЛАДКА 2: КОМП'ЮТЕРНА ТЕХНІКА (HARDWARE)                       -->
+          <!-- =============================================================== -->
+          <section id="view-hardware" class="hidden space-y-5 animate-fade-in">
+            <div class="surface-card rounded-xl border border-hairline p-4 sm:p-5 space-y-4">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="relative flex-1">
+                  <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                  <input type="text" id="hw-search" oninput="renderHardwareTable()" placeholder="Пошук за інвентарним №, моделлю, серійним №, відповідальним або кабінетом..." class="w-full h-10 pl-10 pr-4 rounded-lg surface-input border text-sm" />
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <select id="hw-filter-category" onchange="renderHardwareTable()" class="h-10 px-3 rounded-lg surface-input border text-sm cursor-pointer">
+                    <option value="all">Усі категорії</option>
+                    <option value="Ноутбук">Ноутбуки</option>
+                    <option value="Робоча станція">Робочі станції</option>
+                    <option value="Монітор">Монітори</option>
+                    <option value="Сервер / Мережа">Сервери та мережа</option>
+                    <option value="БФП / Периферія">БФП та периферія</option>
+                  </select>
+
+                  <select id="hw-filter-status" onchange="renderHardwareTable()" class="h-10 px-3 rounded-lg surface-input border text-sm cursor-pointer">
+                    <option value="all">Усі статуси</option>
+                    <option value="active">В експлуатації</option>
+                    <option value="maint">На ТО / Ремонті</option>
+                    <option value="reserve">У резерві</option>
+                    <option value="retired">Списано</option>
+                  </select>
+
+                  <button type="button" onclick="exportHardwareCSV()" class="h-10 px-3.5 rounded-lg btn-ghost hover-border-gold text-xs font-display font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="download" class="w-4 h-4 text-gold"></i>
+                    <span>CSV</span>
+                  </button>
+
+                  <button type="button" onclick="openHardwareModal()" class="h-10 px-4 rounded-lg btn-burgundy text-xs font-display font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Додати</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary pt-1 border-t border-hairline">
+                <div id="hw-results-count">Знайдено об'єктів: 0</div>
+                <div class="font-mono text-[11px] text-ink-muted">Натисніть на інвентарний номер для відкриття повного паспорта</div>
+              </div>
+            </div>
+
+            <div class="hidden md:block surface-card rounded-xl border border-hairline overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="table-header-row font-display text-[11px] uppercase tracking-wider">
+                      <th class="py-3.5 px-4">Інв. № / QR</th>
+                      <th class="py-3.5 px-4">Модель та конфігурація</th>
+                      <th class="py-3.5 px-4">Категорія</th>
+                      <th class="py-3.5 px-4">Відповідальний / Локація</th>
+                      <th class="py-3.5 px-4">Статус</th>
+                      <th class="py-3.5 px-4 text-right">Вартість</th>
+                      <th class="py-3.5 px-4 text-right">Дії</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hw-table-body" class="divide-y divide-hairline text-sm"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="hw-mobile-cards" class="md:hidden space-y-3"></div>
+          </section>
+
+          <!-- =============================================================== -->
+          <!-- ВКЛАДКА 3: QR-МІТКИ ТА 3-РЕЖИМНИЙ СКАНЕР (QR)                   -->
+          <!-- =============================================================== -->
+          <section id="view-qr" class="hidden space-y-6 animate-fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+              <div class="lg:col-span-6 surface-card card-noble-top rounded-xl border border-hairline p-5 sm:p-6 space-y-5">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <div class="font-mono text-[11px] uppercase tracking-widest text-gold font-semibold">ОПТИЧНИЙ АУДИТ</div>
+                    <h2 class="font-display font-bold text-lg text-ink">3-режимний QR-сканер інвентаризації</h2>
+                  </div>
+                  <span class="badge-gold font-mono text-[11px] px-2.5 py-1 rounded">jsQR ENGINE</span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 p-1 rounded-xl surface-elevated border border-hairline">
+                  <button type="button" id="qr-tab-camera" onclick="switchScannerMode('camera')" class="py-2 px-2 rounded-lg font-display text-[11px] font-bold uppercase tracking-wider transition cursor-pointer btn-burgundy">
+                    1. Камера
+                  </button>
+                  <button type="button" id="qr-tab-file" onclick="switchScannerMode('file')" class="py-2 px-2 rounded-lg font-display text-[11px] font-bold uppercase tracking-wider transition cursor-pointer text-ink-secondary">
+                    2. Фото / PNG
+                  </button>
+                  <button type="button" id="qr-tab-sim" onclick="switchScannerMode('sim')" class="py-2 px-2 rounded-lg font-display text-[11px] font-bold uppercase tracking-wider transition cursor-pointer text-ink-secondary">
+                    3. Симуляція
+                  </button>
+                </div>
+
+                <div id="scanner-panel-camera" class="space-y-4">
+                  <div class="relative aspect-video rounded-xl bg-[#0B0D12] border border-[#242B3A] overflow-hidden flex items-center justify-center">
+                    <video id="qr-video" class="w-full h-full object-cover hidden" playsinline muted></video>
+                    <canvas id="qr-canvas" class="hidden"></canvas>
+
+                    <div id="qr-overlay-frame" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
+                      <div class="w-48 h-48 border-2 border-[#D4AF5A] rounded-xl relative shadow-[0_0_0_9999px_rgba(11,13,18,0.45)]">
+                        <div class="laser-beam absolute left-2 right-2 h-0.5 bg-[#D6335C] shadow-[0_0_8px_#D6335C]"></div>
+                      </div>
+                    </div>
+
+                    <div id="qr-camera-placeholder" class="text-center p-6 space-y-2">
+                      <i data-lucide="camera" class="w-10 h-10 text-[#D4AF5A] mx-auto"></i>
+                      <p class="text-sm font-medium text-[#F4F3EF]">Камера очікує запуску</p>
+                      <p class="text-xs text-[#A8B0C0] max-w-xs mx-auto">Наведіть камеру на QR-етикетку системного блока, ноутбука або монітора.</p>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2.5">
+                    <button type="button" id="btn-start-camera" onclick="startQRCamera()" class="flex-1 h-11 px-4 rounded-lg btn-burgundy font-display text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+                      <i data-lucide="video" class="w-4 h-4"></i>
+                      <span>Увімкнути камеру</span>
+                    </button>
+                    <button type="button" id="btn-stop-camera" onclick="stopQRCamera()" class="hidden h-11 px-4 rounded-lg btn-ghost font-display text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+                      <i data-lucide="video-off" class="w-4 h-4"></i>
+                      <span>Зупинити</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="scanner-panel-file" class="hidden space-y-4">
+                  <label class="block border-2 border-dashed border-hairline-strong hover-border-gold rounded-xl p-8 text-center cursor-pointer surface-elevated transition">
+                    <input type="file" id="qr-file-input" accept="image/*" onchange="handleQRImageUpload(event)" class="hidden" />
+                    <i data-lucide="image-up" class="w-10 h-10 text-gold mx-auto mb-2.5"></i>
+                    <div class="text-sm font-semibold text-ink">Оберіть фото або PNG-файл QR-етикетки</div>
+                    <div class="text-xs text-ink-muted mt-1">Підтримуються JPG, PNG, WEBP. Декодування виконується локально у браузері.</div>
+                  </label>
+                </div>
+
+                <div id="scanner-panel-sim" class="hidden space-y-4">
+                  <div class="p-4 rounded-xl surface-elevated border border-hairline space-y-3">
+                    <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+                      Оберіть актив для тестового сканування:
+                    </label>
+                    <div class="flex gap-2">
+                      <select id="qr-sim-select" class="flex-1 h-10 px-3 rounded-lg surface-input border text-sm"></select>
+                      <button type="button" onclick="simulateQRScan()" class="h-10 px-4 rounded-lg btn-burgundy font-display text-xs font-bold uppercase tracking-wider cursor-pointer">
+                        Сканувати
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="qr-scan-result" class="hidden p-4 rounded-xl surface-elevated border border-gold-accent space-y-3 animate-fade-in"></div>
+              </div>
+
+              <div class="lg:col-span-6 surface-card rounded-xl border border-hairline p-5 sm:p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="font-mono text-[11px] uppercase tracking-widest text-gold font-semibold">МАРКУВАННЯ АКТИВІВ</div>
+                    <h2 class="font-display font-bold text-lg text-ink">Генератор QR-етикеток та друк</h2>
+                  </div>
+
+                  <button type="button" onclick="printAllSelectedQR(false)" class="h-10 px-3.5 rounded-lg btn-obsidian font-display text-[11px] font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="printer" class="w-4 h-4 text-[#D4AF5A]"></i>
+                    <span>Друкувати обрані</span>
+                  </button>
+                </div>
+
+                <div class="p-4 rounded-xl surface-elevated border border-hairline flex flex-col sm:flex-row items-center gap-5">
+                  <div class="qr-safe-surface shrink-0">
+                    <div id="qr-preview-box" class="qr-box w-28 h-28 flex items-center justify-center"></div>
+                  </div>
+                  <div class="flex-1 min-w-0 text-center sm:text-left space-y-1.5">
+                    <div id="qr-preview-inv" class="font-mono text-xs font-bold text-burgundy">INV-2026-001</div>
+                    <div id="qr-preview-name" class="font-display font-bold text-base text-ink truncate">Dell Latitude 5540</div>
+                    <div id="qr-preview-meta" class="text-xs text-ink-secondary">Каб. 304 • Ковальчук О. С.</div>
+                    <div class="pt-2 flex flex-wrap justify-center sm:justify-start gap-2">
+                      <button type="button" onclick="downloadCurrentQRPng()" class="px-3 py-1.5 rounded-lg btn-ghost hover-border-gold text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="download" class="w-3.5 h-3.5 text-gold"></i>
+                        <span>Завантажити PNG</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between text-xs text-ink-secondary">
+                    <span class="font-semibold">Оберіть позиції для пакетного друку:</span>
+                    <button type="button" onclick="toggleSelectAllQR()" class="text-burgundy font-semibold hover:underline cursor-pointer">
+                      Виділити / зняти всі
+                    </button>
+                  </div>
+                  <div id="qr-items-list" class="max-h-[300px] overflow-y-auto divide-y divide-hairline border border-hairline rounded-xl"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- =============================================================== -->
+          <!-- ВКЛАДКА 4: ЛІЦЕНЗІЇ ТА ПЗ (SOFTWARE)                           -->
+          <!-- =============================================================== -->
+          <section id="view-software" class="hidden space-y-5 animate-fade-in">
+            <div class="surface-card rounded-xl border border-hairline p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="sw-search" oninput="renderSoftwareTable()" placeholder="Пошук за назвою ПЗ, видавцем або типом ліцензії..." class="w-full h-10 pl-10 pr-4 rounded-lg surface-input border text-sm" />
+              </div>
+              <button type="button" onclick="openSoftwareModal()" class="h-10 px-4 rounded-lg btn-burgundy text-xs font-display font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shrink-0">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Додати ліцензію</span>
+              </button>
+            </div>
+
+            <div class="surface-card rounded-xl border border-hairline overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="table-header-row font-display text-[11px] uppercase tracking-wider">
+                      <th class="py-3.5 px-4">Програмне забезпечення</th>
+                      <th class="py-3.5 px-4">Тип ліцензії</th>
+                      <th class="py-3.5 px-4">Ключ активації</th>
+                      <th class="py-3.5 px-4">Використання місць</th>
+                      <th class="py-3.5 px-4">Дійсна до</th>
+                      <th class="py-3.5 px-4 text-right">Вартість</th>
+                      <th class="py-3.5 px-4 text-right">Дії</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sw-table-body" class="divide-y divide-hairline text-sm"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- =============================================================== -->
+          <!-- ВКЛАДКА 5: ЖУРНАЛ ОБСЛУГОВУВАННЯ ТА ТО (MAINTENANCE)            -->
+          <!-- =============================================================== -->
+          <section id="view-maintenance" class="hidden space-y-5 animate-fade-in">
+            <div class="surface-card rounded-xl border border-hairline p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-3 flex-1">
+                <div class="relative flex-1 min-w-[220px]">
+                  <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                  <input type="text" id="mnt-search" oninput="renderMaintenanceTable()" placeholder="Пошук за актом, технікою або описом робіт..." class="w-full h-10 pl-10 pr-4 rounded-lg surface-input border text-sm" />
+                </div>
+                <select id="mnt-filter-status" onchange="renderMaintenanceTable()" class="h-10 px-3 rounded-lg surface-input border text-sm cursor-pointer">
+                  <option value="all">Усі статуси заявок</option>
+                  <option value="В роботі">В роботі</option>
+                  <option value="Очікує запчастини">Очікує запчастини</option>
+                  <option value="Виконано">Виконано</option>
+                </select>
+              </div>
+              <button type="button" onclick="openMaintenanceModal()" class="h-10 px-4 rounded-lg btn-burgundy text-xs font-display font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shrink-0">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Зареєструвати ТО</span>
+              </button>
+            </div>
+
+            <div class="surface-card rounded-xl border border-hairline overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="table-header-row font-display text-[11px] uppercase tracking-wider">
+                      <th class="py-3.5 px-4">Акт № / Дата</th>
+                      <th class="py-3.5 px-4">Об'єкт техніки</th>
+                      <th class="py-3.5 px-4">Тип та опис робіт</th>
+                      <th class="py-3.5 px-4">Виконавець</th>
+                      <th class="py-3.5 px-4">Статус</th>
+                      <th class="py-3.5 px-4 text-right">Витрати</th>
+                      <th class="py-3.5 px-4 text-right">Дії</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mnt-table-body" class="divide-y divide-hairline text-sm"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- ПОВНИЙ КОМПЛЕКТ ПРИКЛАДНОЇ ЛОГІКИ СИСТЕМИ «ІТ-РЕЄСТР» (JAVASCRIPT)      -->
+  <!-- ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------------------------------------------------------------------
+         0. КЕРУВАННЯ СТАРТОВОЮ АНІМАЦІЄЮ ПРИ ВІДКРИТТІ ПРОГРАМИ
+         --------------------------------------------------------------------- */
+      let splashDismissed = false;
+      let splashTimers = [];
+
+      window.dismissSplashScreen = function () {
+        if (splashDismissed) return;
+        splashDismissed = true;
+        splashTimers.forEach(id => clearTimeout(id));
+        splashTimers = [];
+
+        const splash = document.getElementById('app-splash-screen');
+        if (!splash) return;
+
+        splash.style.opacity = '0';
+        splash.style.transform = 'scale(1.03)';
+        splash.style.pointerEvents = 'none';
+
+        setTimeout(() => {
+          splash.classList.add('hidden');
+        }, 520);
+      };
+
+      function startSplashSequence() {
+        const statusEl = document.getElementById('splash-status-text');
+        if (statusEl) {
+          splashTimers.push(setTimeout(() => {
+            if (statusEl) statusEl.textContent = 'Перевірка біометричного модуля Face ID...';
+          }, 650));
+
+          splashTimers.push(setTimeout(() => {
+            if (statusEl) statusEl.textContent = 'Завантаження реєстру активів підрозділу...';
+          }, 1300));
+
+          splashTimers.push(setTimeout(() => {
+            if (statusEl) statusEl.textContent = 'Систему підготовлено до роботи';
+          }, 1780));
+        }
+
+        splashTimers.push(setTimeout(() => {
+          window.dismissSplashScreen();
+        }, 2150));
+      }
+
+      /* ---------------------------------------------------------------------
+         1. КОНСТАНТИ ТА ОБЛІКОВІ ЗАПИСИ СПІВРОБІТНИКІВ
+         --------------------------------------------------------------------- */
+      const STORAGE_KEYS = {
+        THEME: 'itreestr_theme_v1',
+        SESSION: 'itreestr_session_v2',
+        STATE: 'itreestr_data_v2',
+        FACEID: 'itreestr_faceid_v2'
+      };
+
+      const DEMO_ACCOUNTS = [
+        {
+          id: 'usr-admin',
+          key: 'admin',
+          email: 'admin@it-dept.ua',
+          login: 'admin',
+          password: 'admin123',
+          name: 'Ковальчук Олександр Сергійович',
+          shortName: 'Ковальчук О. С.',
+          initials: 'КО',
+          role: 'Адміністратор підрозділу',
+          canEdit: true
+        },
+        {
+          id: 'usr-eng',
+          key: 'engineer',
+          email: 'engineer@it-dept.ua',
+          login: 'engineer',
+          password: '123456',
+          name: 'Бондаренко Тарас Ігорович',
+          shortName: 'Бондаренко Т. І.',
+          initials: 'БТ',
+          role: 'Провідний інженер ТО',
+          canEdit: true
+        },
+        {
+          id: 'usr-aud',
+          key: 'auditor',
+          email: 'auditor@it-dept.ua',
+          login: 'auditor',
+          password: 'audit2026',
+          name: 'Мельник Ірина Вікторівна',
+          shortName: 'Мельник І. В.',
+          initials: 'МІ',
+          role: 'Аудитор інвентаризації',
+          canEdit: false
+        }
+      ];
+
+      /* ---------------------------------------------------------------------
+         2. ПОЧАТКОВА БАЗА ДАНИХ ПІДРОЗДІЛУ
+         --------------------------------------------------------------------- */
+      function getDefaultState() {
+        return {
+          hardware: [
+            {
+              id: 'hw-1',
+              invNumber: 'INV-2026-001',
+              name: 'Dell Latitude 5540',
+              category: 'Ноутбук',
+              serial: 'DL5540-98421A',
+              specs: 'Intel Core i7-1365U • 16 ГБ DDR4 • 512 ГБ NVMe • Win 11 Pro',
+              assignee: 'Ковальчук О. С.',
+              location: 'Каб. 304 (Керівництво ІТ)',
+              status: 'active',
+              commissioned: '2025-02-14',
+              price: 46500,
+              lastVerified: '2026-11-20',
+              notes: 'Основний мобільний робочий термінал адміністратора.'
+            },
+            {
+              id: 'hw-2',
+              invNumber: 'INV-2026-002',
+              name: 'HP ProDesk 400 G9 Tower',
+              category: 'Робоча станція',
+              serial: 'HP400G9-77210X',
+              specs: 'Intel Core i5-13500 • 32 ГБ DDR4 • 1 ТБ NVMe • Win 11 Pro',
+              assignee: 'Савченко М. В.',
+              location: 'Каб. 211 (Бухгалтерія)',
+              status: 'active',
+              commissioned: '2024-11-05',
+              price: 34200,
+              lastVerified: '2026-11-18',
+              notes: 'Встановлено клієнт-банк та M.E.Doc.'
+            },
+            {
+              id: 'hw-3',
+              invNumber: 'INV-2026-003',
+              name: 'Dell UltraSharp U2723QE 27"',
+              category: 'Монітор',
+              serial: 'CN-0U2723-44912',
+              specs: '27" IPS 4K UHD (3840x2160) • USB-C Hub 90W',
+              assignee: 'Ковальчук О. С.',
+              location: 'Каб. 304 (Керівництво ІТ)',
+              status: 'active',
+              commissioned: '2025-02-14',
+              price: 21800,
+              lastVerified: '2026-11-20',
+              notes: 'Підключено через док-станцію USB-C.'
+            },
+            {
+              id: 'hw-4',
+              invNumber: 'INV-2026-004',
+              name: 'HPE ProLiant DL380 Gen10',
+              category: 'Сервер / Мережа',
+              serial: 'CZ221908KL',
+              specs: '2x Xeon Silver 4214R • 128 ГБ ECC • RAID 10 4x1.92TB SSD',
+              assignee: 'Бондаренко Т. І.',
+              location: 'Серверна №1 (Стійка R2)',
+              status: 'active',
+              commissioned: '2024-06-20',
+              price: 189000,
+              lastVerified: '2026-11-25',
+              notes: 'Хост віртуалізації корпоративних баз даних.'
+            },
+            {
+              id: 'hw-5',
+              invNumber: 'INV-2026-005',
+              name: 'Lenovo ThinkPad T14 Gen 4',
+              category: 'Ноутбук',
+              serial: 'PF49X821',
+              specs: 'AMD Ryzen 7 PRO 7840U • 16 ГБ LPDDR5 • 512 ГБ NVMe',
+              assignee: 'Кравчук Д. А.',
+              location: 'Каб. 108 (Аналітичний сектор)',
+              status: 'maint',
+              commissioned: '2025-04-10',
+              price: 49900,
+              lastVerified: '2026-10-30',
+              notes: 'Заміна термоінтерфейсу та діагностика контролера зарядки.'
+            },
+            {
+              id: 'hw-6',
+              invNumber: 'INV-2026-006',
+              name: 'Canon i-SENSYS MF453dw',
+              category: 'БФП / Периферія',
+              serial: 'MF453-33901P',
+              specs: 'Лазерний монохромний БФП A4 • Duplex • Ethernet / Wi-Fi',
+              assignee: 'Лисенко О. П.',
+              location: 'Каб. 205 (Канцелярія)',
+              status: 'active',
+              commissioned: '2024-09-12',
+              price: 17400,
+              lastVerified: '2026-11-15',
+              notes: 'Картридж Canon 057H (ресурс 10 000 стор.).'
+            },
+            {
+              id: 'hw-7',
+              invNumber: 'INV-2026-007',
+              name: 'ASUS ExpertBook B5 Flip',
+              category: 'Ноутбук',
+              serial: 'N8NXCV048219',
+              specs: 'Intel Core i5-1340P • 16 ГБ DDR5 • 512 ГБ NVMe • Сенсорний',
+              assignee: 'Резерв підрозділу',
+              location: 'Склад ІТ (Сейф №2)',
+              status: 'reserve',
+              commissioned: '2025-08-01',
+              price: 41200,
+              lastVerified: '2026-11-22',
+              notes: 'Готовий до видачі новому співробітнику.'
+            },
+            {
+              id: 'hw-8',
+              invNumber: 'INV-2026-008',
+              name: 'MikroTik CRS326-24G-2S+RM',
+              category: 'Сервер / Мережа',
+              serial: 'HDA08921445',
+              specs: '24x Gigabit Ethernet • 2x SFP+ 10Gbps • RouterOS / SwOS',
+              assignee: 'Бондаренко Т. І.',
+              location: 'Серверна №1 (Стійка R1)',
+              status: 'active',
+              commissioned: '2024-05-11',
+              price: 11600,
+              lastVerified: '2026-11-25',
+              notes: 'Комутатор рівня доступу 2-го та 3-го поверхів.'
+            }
+          ],
+          software: [
+            {
+              id: 'sw-1',
+              name: 'Microsoft Windows 11 Pro (Volume)',
+              vendor: 'Microsoft Corporation',
+              type: 'Корпоративна (MAK)',
+              key: 'W269N-WFGWX-YVC9B-4J6C9-T83GX',
+              seatsUsed: 18,
+              seatsTotal: 25,
+              expires: 'Безстрокова',
+              price: 62500
+            },
+            {
+              id: 'sw-2',
+              name: 'Microsoft 365 Apps для підприємств',
+              vendor: 'Microsoft Corporation',
+              type: 'Підписка (SaaS)',
+              key: 'M365-ENT-UA-2026-88412-PRO',
+              seatsUsed: 22,
+              seatsTotal: 25,
+              expires: '2027-03-15',
+              price: 84000
+            },
+            {
+              id: 'sw-3',
+              name: 'ESET PROTECT Entry On-Prem',
+              vendor: 'ESET spol. s r.o.',
+              type: 'Корпоративна підписка',
+              key: 'ESET-9921-XKLP-4410-BVA2',
+              seatsUsed: 24,
+              seatsTotal: 30,
+              expires: '2026-12-20',
+              price: 28900
+            },
+            {
+              id: 'sw-4',
+              name: 'M.E.Doc Корпоративний (Звітність)',
+              vendor: 'Linkos Group',
+              type: 'Річна ліцензія',
+              key: 'MEDOC-2026-77412-UA-BUH',
+              seatsUsed: 3,
+              seatsTotal: 3,
+              expires: '2027-01-31',
+              price: 9400
+            },
+            {
+              id: 'sw-5',
+              name: 'Adobe Acrobat Pro DC',
+              vendor: 'Adobe Inc.',
+              type: 'Підписка (Named User)',
+              key: 'ADBE-1140-8832-9910-5521',
+              seatsUsed: 4,
+              seatsTotal: 5,
+              expires: '2027-06-10',
+              price: 31500
+            }
+          ],
+          maintenance: [
+            {
+              id: 'mnt-1',
+              actNumber: 'SRV-2026-014',
+              date: '2026-11-24',
+              hwInv: 'INV-2026-005',
+              hwName: 'Lenovo ThinkPad T14 Gen 4',
+              type: 'Діагностика та ремонт',
+              description: 'Очищення системи охолодження, заміна термопасти Honeywell PTM7950, тестування контролера живлення USB-C.',
+              technician: 'Бондаренко Т. І.',
+              status: 'В роботі',
+              cost: 1450
+            },
+            {
+              id: 'mnt-2',
+              actNumber: 'SRV-2026-013',
+              date: '2026-11-18',
+              hwInv: 'INV-2026-004',
+              hwName: 'HPE ProLiant DL380 Gen10',
+              type: 'Профілактичне ТО',
+              description: 'Перевірка стану RAID-масиву, оновлення прошивки iLO 5, тестування ДБЖ під навантаженням.',
+              technician: 'Бондаренко Т. І.',
+              status: 'Виконано',
+              cost: 0
+            },
+            {
+              id: 'mnt-3',
+              actNumber: 'SRV-2026-012',
+              date: '2026-11-12',
+              hwInv: 'INV-2026-006',
+              hwName: 'Canon i-SENSYS MF453dw',
+              type: 'Заміна витратних матеріалів',
+              description: 'Встановлення нового оригінального картриджа 057H та профілактика роликів захоплення паперу.',
+              technician: 'Ковальчук О. С.',
+              status: 'Виконано',
+              cost: 4200
+            }
+          ],
+          auditLog: [
+            {
+              time: '27.11.2026, 14:20',
+              user: 'Ковальчук О. С.',
+              action: 'Вхід у систему та звірка балансових показників підрозділу',
+              tag: 'АУДИТ'
+            },
+            {
+              time: '25.11.2026, 11:05',
+              user: 'Бондаренко Т. І.',
+              action: 'QR-підтвердження наявності: INV-2026-004 (HPE ProLiant DL380 Gen10)',
+              tag: 'QR-СКАН'
+            },
+            {
+              time: '24.11.2026, 16:40',
+              user: 'Бондаренко Т. І.',
+              action: 'Відкрито акт ТО SRV-2026-014 для Lenovo ThinkPad T14 Gen 4 (INV-2026-005)',
+              tag: 'СЕРВІС'
+            }
+          ]
+        };
+      }
+
+      /* ---------------------------------------------------------------------
+         3. СТАН ЗАСТОСУНКУ
+         --------------------------------------------------------------------- */
+      let appState = loadAppState();
+      let currentUser = loadSession();
+      let currentView = 'dashboard';
+      let selectedQRInv = appState.hardware[0] ? appState.hardware[0].invNumber : '';
+      let checkedQRSet = new Set(appState.hardware.slice(0, 4).map(item => item.invNumber));
+      let revealedKeys = new Set();
+
+      let cameraStream = null;
+      let scanAnimationId = null;
+
+      let faceCameraStream = null;
+      let faceScanActive = false;
+      let faceModelsLoaded = false;
+      let faceModelsLoadingPromise = null;
+
+      function loadAppState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.STATE);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.hardware) && Array.isArray(parsed.software) && Array.isArray(parsed.maintenance)) {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          console.warn('Помилка читання локального сховища:', e);
+        }
+        const def = getDefaultState();
+        saveAppState(def);
+        return def;
+      }
+
+      function saveAppState(stateObj = appState) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(stateObj));
+        } catch (e) {
+          console.warn('Не вдалося зберегти стан:', e);
+        }
+      }
+
+      function loadSession() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.SESSION) || sessionStorage.getItem(STORAGE_KEYS.SESSION);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      /* ---------------------------------------------------------------------
+         4. ДОПОМІЖНІ ФУНКЦІЇ (ІКОНКИ, ФОРМАТУВАННЯ, TOAST, ЛОГУВАННЯ)
+         --------------------------------------------------------------------- */
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatCurrency(val) {
+        const num = Number(val) || 0;
+        return num.toLocaleString('uk-UA') + ' ₴';
+      }
+
+      function getNowFormatted() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}, ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      }
+
+      function getTodayISO() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      }
+
+      function addAuditEntry(action, tag = 'СИСТЕМА', actorName = null) {
+        const userName = actorName || (currentUser ? currentUser.shortName : 'Система');
+        appState.auditLog.unshift({
+          time: getNowFormatted(),
+          user: userName,
+          action,
+          tag
+        });
+        if (appState.auditLog.length > 25) {
+          appState.auditLog.length = 25;
+        }
+        saveAppState();
+      }
+
+      window.showToast = function (title, message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const toast = document.createElement('div');
+        const accentClass = type === 'error'
+          ? 'border-l-4 border-l-[#D6335C]'
+          : type === 'success'
+            ? 'border-l-4 border-l-[#0F6E4A]'
+            : 'border-l-4 border-l-[#D4AF5A]';
+
+        toast.className = `pointer-events-auto surface-card border border-hairline ${accentClass} rounded-xl p-3.5 shadow-xl animate-toast flex items-start justify-between gap-3`;
+        toast.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-display font-bold text-xs uppercase tracking-wider text-ink">${escapeHtml(title)}</div>
+            <div class="text-xs text-ink-secondary mt-0.5 leading-snug">${escapeHtml(message)}</div>
+          </div>
+          <button type="button" onclick="this.parentElement.remove()" class="text-ink-muted hover:text-ink shrink-0 cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        `;
+        container.appendChild(toast);
+        refreshIcons();
+
+        setTimeout(() => {
+          if (toast.parentElement) {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(14px)';
+            toast.style.transition = 'all 0.2s ease';
+            setTimeout(() => toast.remove(), 220);
+          }
+        }, 4500);
+      };
+
+      /* ---------------------------------------------------------------------
+         5. КЕРУВАННЯ СВІТЛОЮ ТА ТЕМНОЮ ТЕМОЮ
+         --------------------------------------------------------------------- */
+      function syncThemeUI(theme) {
+        const isDark = theme === 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        try {
+          localStorage.setItem(STORAGE_KEYS.THEME, theme);
+        } catch (e) {}
+
+        document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+          const icon = btn.querySelector('.theme-icon');
+          const label = btn.querySelector('.theme-label');
+          if (icon) {
+            icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+          }
+          if (label) {
+            label.textContent = isDark ? 'Світла тема' : 'Темна тема';
+          }
+        });
+        refreshIcons();
+      }
+
+      window.toggleTheme = function () {
+        const current = document.documentElement.getAttribute('data-theme') || 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+        syncThemeUI(next);
+        showToast(
+          next === 'dark' ? 'Темна тема активована' : 'Світла тема активована',
+          next === 'dark' ? 'Палітра Velvet Obsidian & Champagne Gold' : 'Палітра Warm Alabaster & Imperial Burgundy'
+        );
+      };
+
+      /* ---------------------------------------------------------------------
+         6. БІОМЕТРИЧНИЙ МОДУЛЬ FACE ID (128-ВИМІРНЕ РОЗПІЗНАВАННЯ ВЛАСНИКА)
+         --------------------------------------------------------------------- */
+      const FACE_MODEL_URI = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+      const FACE_MATCH_THRESHOLD = 0.49; // Суворий поріг збігу (чужі обличчя мають відстань > 0.60)
+
+      function getStoredFaceID() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.FACEID);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          // Перевіряємо наявність повноцінного 128-вимірного біометричного вектора
+          if (parsed && parsed.accountId && Array.isArray(parsed.descriptor) && parsed.descriptor.length === 128) {
+            return parsed;
+          }
+          return null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveStoredFaceID(record) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.FACEID, JSON.stringify(record));
+          updateFaceIDBadgeUI();
+        } catch (e) {}
+      }
+
+      function removeStoredFaceID() {
+        try {
+          localStorage.removeItem(STORAGE_KEYS.FACEID);
+          localStorage.removeItem('itreestr_faceid_v1');
+          updateFaceIDBadgeUI();
+        } catch (e) {}
+      }
+
+      function updateFaceIDBadgeUI() {
+        const pill = document.getElementById('faceid-status-pill');
+        if (!pill) return;
+        const stored = getStoredFaceID();
+        if (stored && stored.accountId) {
+          pill.textContent = '128D АКТИВНИЙ';
+          pill.classList.remove('hidden');
+        } else {
+          pill.textContent = 'НАЛАШТУВАТИ';
+          pill.classList.remove('hidden');
+        }
+      }
+
+      function stopFaceCamera() {
+        faceScanActive = false;
+        if (faceCameraStream) {
+          faceCameraStream.getTracks().forEach(t => t.stop());
+          faceCameraStream = null;
+        }
+      }
+
+      async function ensureFaceModelsLoaded() {
+        if (faceModelsLoaded) return true;
+        if (faceModelsLoadingPromise) return faceModelsLoadingPromise;
+
+        faceModelsLoadingPromise = (async () => {
+          // Очікуємо завантаження скрипту face-api (якщо підвантажується defer)
+          for (let i = 0; i < 40; i++) {
+            if (window.faceapi) break;
+            await new Promise(r => setTimeout(r, 150));
+          }
+          if (!window.faceapi) {
+            throw new Error('Бібліотека face-api не завантажилася. Перевірте підключення до інтернету.');
+          }
+
+          await Promise.all([
+            window.faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_URI),
+            window.faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODEL_URI),
+            window.faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_URI)
+          ]);
+
+          faceModelsLoaded = true;
+          return true;
+        })();
+
+        try {
+          return await faceModelsLoadingPromise;
+        } catch (err) {
+          faceModelsLoadingPromise = null;
+          throw err;
+        }
+      }
+
+      function averageDescriptors(descriptorsList) {
+        const len = 128;
+        const avg = new Array(len).fill(0);
+        for (const desc of descriptorsList) {
+          for (let i = 0; i < len; i++) {
+            avg[i] += desc[i];
+          }
+        }
+        for (let i = 0; i < len; i++) {
+          avg[i] /= descriptorsList.length;
+        }
+        return avg;
+      }
+
+      function openFaceScannerModal(titleText, subtitleText, onReadyCallback) {
+        openModal(
+          'БІОМЕТРИЧНИЙ КОНТРОЛЬ • FACE ID 128D',
+          titleText,
+          `
+            <div class="space-y-5 text-center">
+              <p class="text-xs text-ink-secondary max-w-md mx-auto">${escapeHtml(subtitleText)}</p>
+
+              <div id="faceid-ring-wrapper" class="relative w-64 h-64 mx-auto rounded-full bg-[#0B0D12] border-2 border-[#D4AF5A] overflow-hidden flex items-center justify-center shadow-xl transition-colors duration-300">
+                <video id="faceid-video" class="w-full h-full object-cover scale-x-[-1] hidden" playsinline muted></video>
+
+                <div id="faceid-ring-inner" class="absolute inset-3 rounded-full border-2 border-dashed border-[#D4AF5A]/80 face-ring-pulse pointer-events-none"></div>
+                <div class="absolute inset-0 bg-gradient-to-b from-[#8B1538]/15 via-transparent to-[#D4AF5A]/15 pointer-events-none"></div>
+
+                <div id="faceid-placeholder" class="p-4 text-center space-y-2">
+                  <i data-lucide="scan-face" class="w-12 h-12 text-[#D4AF5A] mx-auto"></i>
+                  <div class="text-xs font-mono text-[#F4F3EF]">Завантаження нейромережі...</div>
+                </div>
+              </div>
+
+              <div id="faceid-scan-status" class="font-mono text-xs font-semibold text-gold px-2">
+                Підготовка біометричного сенсора...
+              </div>
+
+              <div class="pt-2 flex justify-center">
+                <button type="button" onclick="closeModal()" class="h-9 px-4 rounded-lg btn-ghost font-display text-xs font-bold uppercase tracking-wider cursor-pointer">
+                  Скасувати
+                </button>
+              </div>
+            </div>
+          `
+        );
+
+        const videoEl = document.getElementById('faceid-video');
+        const placeholderEl = document.getElementById('faceid-placeholder');
+        const statusEl = document.getElementById('faceid-scan-status');
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          statusEl.textContent = 'Камера недоступна у поточному вікні браузера.';
+          statusEl.classList.remove('text-gold');
+          statusEl.classList.add('text-burgundy');
+          return;
+        }
+
+        (async () => {
+          try {
+            statusEl.textContent = 'Завантаження моделі розпізнавання геометрії обличчя...';
+            await ensureFaceModelsLoaded();
+
+            statusEl.textContent = 'Увімкнення фронтальної камери...';
+            const stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
+            });
+
+            if (document.getElementById('modal-backdrop').classList.contains('hidden')) {
+              stream.getTracks().forEach(t => t.stop());
+              return;
+            }
+
+            faceCameraStream = stream;
+            videoEl.srcObject = stream;
+            await videoEl.play();
+            videoEl.classList.remove('hidden');
+            placeholderEl.classList.add('hidden');
+
+            faceScanActive = true;
+            onReadyCallback(videoEl, statusEl);
+          } catch (err) {
+            stopFaceCamera();
+            if (statusEl) {
+              statusEl.textContent = err && err.message
+                ? err.message
+                : 'Не вдалося запустити камеру або модель розпізнавання. Перевірте дозвіл на камеру.';
+              statusEl.classList.remove('text-gold');
+              statusEl.classList.add('text-burgundy');
+            }
+          }
+        })();
+      }
+
+      /* --- Реєстрація біометричного шаблону обличчя власника --- */
+      function bindFaceIDForAccount(account, autoLoginAfter = false) {
+        openFaceScannerModal(
+          'Реєстрація еталона Face ID',
+          'Дивіться прямо у камеру за нормального освітлення. Система зафіксує 128 точок саме вашого обличчя.',
+          async (videoEl, statusEl) => {
+            const samples = [];
+            const options = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.55 });
+            const startTime = Date.now();
+
+            while (faceScanActive && samples.length < 3) {
+              if (Date.now() - startTime > 15000) {
+                stopFaceCamera();
+                statusEl.textContent = 'Час очікування вичерпано. Переконайтеся, що обличчя добре освітлене, і спробуйте ще раз.';
+                statusEl.classList.remove('text-gold');
+                statusEl.classList.add('text-burgundy');
+                return;
+              }
+
+              const detections = await window.faceapi
+                .detectAllFaces(videoEl, options)
+                .withFaceLandmarks()
+                .withFaceDescriptors();
+
+              if (!faceScanActive) return;
+
+              if (detections.length === 0) {
+                statusEl.textContent = 'Обличчя не виявлено. Розташуйте обличчя по центру кола...';
+              } else if (detections.length > 1) {
+                statusEl.textContent = 'У кадрі кілька осіб! Залиштеся перед камерою наодинці.';
+              } else {
+                samples.push(Array.from(detections[0].descriptor));
+                statusEl.textContent = `Зчитування біометрії: крок ${samples.length} із 3...`;
+              }
+
+              await new Promise(r => setTimeout(r, 380));
+            }
+
+            if (!faceScanActive || samples.length < 3) return;
+
+            const masterDescriptor = averageDescriptors(samples);
+            saveStoredFaceID({
+              method: 'neural-128d',
+              descriptor: masterDescriptor,
+              accountId: account.id,
+              accountName: account.shortName,
+              registeredAt: getNowFormatted()
+            });
+
+            const ringWrapper = document.getElementById('faceid-ring-wrapper');
+            if (ringWrapper) ringWrapper.style.borderColor = '#34D399';
+            statusEl.textContent = `Еталон обличчя збережено для ${account.shortName}!`;
+            statusEl.classList.remove('text-gold');
+            statusEl.classList.add('text-[#34D399]');
+
+            addAuditEntry(`Зареєстровано біометричний еталон Face ID (128D) для ${account.shortName}`, 'FACE ID', account.shortName);
+
+            setTimeout(() => {
+              stopFaceCamera();
+              closeModal();
+              showToast('Face ID зареєстровано', `Біометричний профіль закріплено суто за ${account.shortName}.`, 'success');
+              if (autoLoginAfter) {
+                completeLogin(account, true, 'FACE ID');
+              }
+            }, 650);
+          }
+        );
+      }
+
+      /* --- Перевірка обличчя при вході (пускає ТІЛЬКИ зареєстровану особу) --- */
+      function verifyFaceIDForAccount(stored, targetAccount) {
+        const savedFloat32 = new Float32Array(stored.descriptor);
+
+        openFaceScannerModal(
+          `Біометрична перевірка (${targetAccount.shortName})`,
+          'Подивіться у камеру. Доступ буде надано лише у разі збігу з еталоном власника профілю.',
+          async (videoEl, statusEl) => {
+            const options = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.55 });
+            const startTime = Date.now();
+            let mismatchCount = 0;
+            let lastSimilarity = 0;
+
+            while (faceScanActive) {
+              if (Date.now() - startTime > 12000) {
+                stopFaceCamera();
+                statusEl.textContent = 'Обличчя власника не підтверджено за відведений час.';
+                statusEl.classList.remove('text-gold');
+                statusEl.classList.add('text-burgundy');
+                return;
+              }
+
+              const detections = await window.faceapi
+                .detectAllFaces(videoEl, options)
+                .withFaceLandmarks()
+                .withFaceDescriptors();
+
+              if (!faceScanActive) return;
+
+              if (detections.length === 0) {
+                statusEl.textContent = 'Обличчя не знайдено. Наведіть камеру на обличчя...';
+              } else if (detections.length > 1) {
+                statusEl.textContent = 'Виявлено більше одного обличчя! У кадрі має бути лише власник.';
+              } else {
+                const distance = window.faceapi.euclideanDistance(detections[0].descriptor, savedFloat32);
+                const similarity = Math.max(0, Math.min(100, Math.round((1 - distance) * 100)));
+                lastSimilarity = similarity;
+
+                if (distance <= FACE_MATCH_THRESHOLD) {
+                  // ОСОБУ ВЛАСНИКА ПІДТВЕРДЖЕНО
+                  const ringWrapper = document.getElementById('faceid-ring-wrapper');
+                  if (ringWrapper) ringWrapper.style.borderColor = '#34D399';
+
+                  statusEl.textContent = `Особу підтверджено! Збіг біометрії: ${similarity}%`;
+                  statusEl.classList.remove('text-gold');
+                  statusEl.classList.add('text-[#34D399]');
+
+                  setTimeout(() => {
+                    stopFaceCamera();
+                    closeModal();
+                    completeLogin(targetAccount, true, `FACE ID (${similarity}%)`);
+                  }, 550);
+                  return;
+                } else {
+                  mismatchCount++;
+                  statusEl.textContent = `Перевірка геометрії обличчя... (${mismatchCount}/5)`;
+
+                  // Якщо 5 кадрів поспіль бачимо чуже обличчя — негайно блокуємо вхід
+                  if (mismatchCount >= 5) {
+                    stopFaceCamera();
+                    const ringWrapper = document.getElementById('faceid-ring-wrapper');
+                    const ringInner = document.getElementById('faceid-ring-inner');
+                    if (ringWrapper) ringWrapper.style.borderColor = '#D6335C';
+                    if (ringInner) ringInner.style.borderColor = '#D6335C';
+
+                    statusEl.textContent = `ДОСТУП ЗАБОРОНЕНО: Обличчя не збігається із зареєстрованим профілем (збіг лише ${lastSimilarity}%).`;
+                    statusEl.classList.remove('text-gold');
+                    statusEl.classList.add('text-burgundy');
+
+                    addAuditEntry(`Відмова у вході за Face ID: невідповідність обличчя (збіг ${lastSimilarity}%)`, 'FACE ID ВІДМОВА', 'Невідома особа');
+                    showToast('Доступ заборонено', 'Обличчя у кадрі не належить зареєстрованому власнику профілю.', 'error');
+                    return;
+                  }
+                }
+              }
+
+              await new Promise(r => setTimeout(r, 320));
+            }
+          }
+        );
+      }
+
+      window.handleFaceIDLogin = function () {
+        const stored = getStoredFaceID();
+
+        if (!stored || !stored.accountId || !stored.descriptor) {
+          openModal(
+            'ПЕРША АКТИВАЦІЯ БІОМЕТРІЇ',
+            'Реєстрація Face ID власника профілю',
+            `
+              <form id="faceid-bind-form" class="space-y-4">
+                <p class="text-xs text-ink-secondary leading-relaxed">
+                  Для захисту реєстру один раз підтвердіть свій службовий Email (або логін) та пароль. Після сканування система запам'ятає геометрію саме вашого обличчя і пускатиме лише вас.
+                </p>
+
+                <div id="faceid-bind-error" class="hidden p-3 rounded-lg badge-burgundy text-xs font-medium"></div>
+
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Службовий Email або логін *</label>
+                  <input type="text" id="f-fid-login" required placeholder="user@it-dept.ua" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+                </div>
+
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Пароль доступу *</label>
+                  <input type="password" id="f-fid-pass" required placeholder="••••••••" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+                </div>
+
+                <div class="pt-3 border-t border-hairline flex justify-end gap-2.5">
+                  <button type="button" onclick="closeModal()" class="h-10 px-4 rounded-lg btn-ghost font-display text-xs font-bold uppercase tracking-wider cursor-pointer">Скасувати</button>
+                  <button type="submit" class="h-10 px-5 rounded-lg btn-burgundy font-display text-xs font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="scan-face" class="w-4 h-4"></i>
+                    <span>Далі: сканувати моє обличчя</span>
+                  </button>
+                </div>
+              </form>
+            `
+          );
+
+          document.getElementById('faceid-bind-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const rawL = (document.getElementById('f-fid-login').value || '').trim().toLowerCase();
+            const rawP = (document.getElementById('f-fid-pass').value || '').trim();
+            const errBox = document.getElementById('faceid-bind-error');
+
+            const matched = DEMO_ACCOUNTS.find(
+              acc => (acc.email.toLowerCase() === rawL || acc.login.toLowerCase() === rawL) && acc.password === rawP
+            );
+
+            if (!matched) {
+              errBox.textContent = 'Невірний службовий email/логін або пароль.';
+              errBox.classList.remove('hidden');
+              return;
+            }
+
+            closeModal();
+            bindFaceIDForAccount(matched, true);
+          });
+          return;
+        }
+
+        const targetAccount = DEMO_ACCOUNTS.find(a => a.id === stored.accountId);
+        if (!targetAccount) {
+          removeStoredFaceID();
+          showToast('Потрібна перереєстрація', 'Профіль Face ID застарів. Натисніть «Увійти за Face ID» ще раз.', 'error');
+          return;
+        }
+
+        verifyFaceIDForAccount(stored, targetAccount);
+      };
+
+      window.openFaceIDSettingsModal = function () {
+        if (!currentUser) return;
+        const stored = getStoredFaceID();
+        const isLinkedToMe = stored && stored.accountId === currentUser.id;
+        const fullAcc = DEMO_ACCOUNTS.find(a => a.id === currentUser.id);
+
+        openModal(
+          'БЕЗПЕКА ОБЛІКОВОГО ЗАПИСУ',
+          'Керування біометричним входом Face ID',
+          `
+            <div class="space-y-4">
+              <div class="p-4 rounded-xl surface-elevated border border-hairline flex items-start gap-3.5">
+                <i data-lucide="scan-face" class="w-6 h-6 text-gold shrink-0 mt-0.5"></i>
+                <div class="space-y-1">
+                  <div class="text-sm font-bold text-ink">
+                    ${isLinkedToMe ? 'Еталон обличчя (128D) активовано' : 'Face ID ще не прив’язано до вашого профілю'}
+                  </div>
+                  <div class="text-xs text-ink-secondary">
+                    ${isLinkedToMe
+                      ? `Зареєстровано: ${escapeHtml(stored.registeredAt)} • Поріг збігу: суворий (тільки власник)`
+                      : 'Зареєструйте 128-точковий біометричний шаблон свого обличчя для входу без пароля.'}
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-hairline flex flex-wrap justify-end gap-2.5">
+                ${isLinkedToMe ? `
+                  <button type="button" onclick="removeStoredFaceID(); closeModal(); showToast('Face ID вимкнено', 'Біометричний еталон видалено з цього браузера.');" class="h-10 px-4 rounded-lg btn-burgundy-tint font-display text-xs font-bold uppercase tracking-wider cursor-pointer">
+                    Видалити еталон
+                  </button>
+                ` : ''}
+                <button type="button" id="btn-rebind-faceid" class="h-10 px-5 rounded-lg btn-burgundy font-display text-xs font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer">
+                  <i data-lucide="scan-face" class="w-4 h-4"></i>
+                  <span>${isLinkedToMe ? 'Перезаписати моє обличчя' : 'Зареєструвати обличчя зараз'}</span>
+                </button>
+              </div>
+            </div>
+          `
+        );
+
+        document.getElementById('btn-rebind-faceid').addEventListener('click', () => {
+          closeModal();
+          if (fullAcc) {
+            bindFaceIDForAccount(fullAcc, false);
+          }
+        });
+      };
+
+      /* ---------------------------------------------------------------------
+         7. АВТОРИЗАЦІЯ ТА КЕРУВАННЯ СЕСІЄЮ
+         --------------------------------------------------------------------- */
+      function completeLogin(account, remember = true, authTag = 'ВХІД') {
+        currentUser = {
+          id: account.id,
+          email: account.email,
+          name: account.name,
+          shortName: account.shortName,
+          initials: account.initials,
+          role: account.role,
+          canEdit: account.canEdit
+        };
+
+        try {
+          if (remember) {
+            localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentUser));
+            sessionStorage.removeItem(STORAGE_KEYS.SESSION);
+          } else {
+            sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentUser));
+            localStorage.removeItem(STORAGE_KEYS.SESSION);
+          }
+        } catch (e) {}
+
+        document.getElementById('login-error').classList.add('hidden');
+        document.getElementById('login-form').reset();
+        addAuditEntry(`Авторизація співробітника ${currentUser.shortName} (${authTag})`, authTag);
+        renderAuthenticatedShell();
+        showToast('Авторизація успішна', `Вітаємо, ${currentUser.shortName} (${currentUser.role})`, 'success');
+      }
+
+      window.logoutUser = function () {
+        stopQRCamera();
+        stopFaceCamera();
+        currentUser = null;
+        try {
+          localStorage.removeItem(STORAGE_KEYS.SESSION);
+          sessionStorage.removeItem(STORAGE_KEYS.SESSION);
+        } catch (e) {}
+
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('login-screen').classList.remove('hidden');
+        updateFaceIDBadgeUI();
+        closeMobileDrawer();
+        refreshIcons();
+        showToast('Сесію завершено', 'Ви вийшли з облікового запису ІТ-РЕЄСТР.');
+      };
+
+      function setupLoginHandlers() {
+        const form = document.getElementById('login-form');
+        const togglePwdBtn = document.getElementById('toggle-login-password');
+        const pwdInput = document.getElementById('login-password');
+        const eyeIcon = document.getElementById('login-eye-icon');
+
+        if (togglePwdBtn && pwdInput) {
+          togglePwdBtn.addEventListener('click', () => {
+            const isPwd = pwdInput.type === 'password';
+            pwdInput.type = isPwd ? 'text' : 'password';
+            if (eyeIcon) {
+              eyeIcon.setAttribute('data-lucide', isPwd ? 'eye-off' : 'eye');
+              refreshIcons();
+            }
+          });
+        }
+
+        if (form) {
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const rawLogin = (document.getElementById('login-email').value || '').trim().toLowerCase();
+            const rawPass = (document.getElementById('login-password').value || '').trim();
+            const remember = document.getElementById('login-remember').checked;
+
+            const errorBox = document.getElementById('login-error');
+            const errorText = document.getElementById('login-error-text');
+
+            if (!rawLogin || !rawPass) {
+              errorText.textContent = 'Будь ласка, введіть службовий Email (або логін) та пароль доступу.';
+              errorBox.classList.remove('hidden');
+              refreshIcons();
+              return;
+            }
+
+            const matched = DEMO_ACCOUNTS.find(
+              acc => (acc.email.toLowerCase() === rawLogin || acc.login.toLowerCase() === rawLogin) && acc.password === rawPass
+            );
+
+            if (!matched) {
+              errorText.textContent = 'Невірний службовий email/логін або пароль. Перевірте правильність введених даних.';
+              errorBox.classList.remove('hidden');
+              refreshIcons();
+              return;
+            }
+
+            completeLogin(matched, remember, 'ПАРОЛЬ');
+          });
+        }
+      }
+
+      /* ---------------------------------------------------------------------
+         8. НАВІГАЦІЯ ТА МОБІЛЬНЕ МЕНЮ
+         --------------------------------------------------------------------- */
+      const VIEW_META = {
+        dashboard: { title: 'Огляд підрозділу', breadcrumb: 'ОГЛЯД ПІДРОЗДІЛУ' },
+        hardware: { title: 'Комп\'ютерна техніка', breadcrumb: 'РЕЄСТР ТЕХНІКИ' },
+        qr: { title: 'QR-мітки та Сканер', breadcrumb: 'QR-ІНВЕНТАРИЗАЦІЯ' },
+        software: { title: 'Ліцензії та ПЗ', breadcrumb: 'ПРОГРАМНЕ ЗАБЕЗПЕЧЕННЯ' },
+        maintenance: { title: 'Журнал обслуговування', breadcrumb: 'СЕРВІС ТА ТО' }
+      };
+
+      window.navigateTo = function (viewName) {
+        if (!VIEW_META[viewName]) viewName = 'dashboard';
+        if (currentView === 'qr' && viewName !== 'qr') {
+          stopQRCamera();
+        }
+        currentView = viewName;
+
+        Object.keys(VIEW_META).forEach(key => {
+          const el = document.getElementById(`view-${key}`);
+          if (el) {
+            if (key === viewName) {
+              el.classList.remove('hidden');
+            } else {
+              el.classList.add('hidden');
+            }
+          }
+        });
+
+        document.querySelectorAll('.nav-item').forEach(btn => {
+          if (btn.getAttribute('data-nav') === viewName) {
+            btn.classList.add('active');
+          } else {
+            btn.classList.remove('active');
+          }
+        });
+
+        document.getElementById('header-page-title').textContent = VIEW_META[viewName].title;
+        document.getElementById('header-breadcrumb').textContent = VIEW_META[viewName].breadcrumb;
+
+        if (viewName === 'dashboard') renderDashboard();
+        if (viewName === 'hardware') renderHardwareTable();
+        if (viewName === 'qr') renderQRSection();
+        if (viewName === 'software') renderSoftwareTable();
+        if (viewName === 'maintenance') renderMaintenanceTable();
+
+        refreshIcons();
+      };
+
+      window.openMobileDrawer = function () {
+        document.getElementById('mobile-drawer-overlay').classList.remove('hidden');
+        document.getElementById('mobile-drawer').classList.remove('-translate-x-full');
+      };
+
+      window.closeMobileDrawer = function () {
+        document.getElementById('mobile-drawer-overlay').classList.add('hidden');
+        document.getElementById('mobile-drawer').classList.add('-translate-x-full');
+      };
+
+      function updateNavBadges() {
+        const hwCount = appState.hardware.length;
+        const swCount = appState.software.length;
+        const mntCount = appState.maintenance.length;
+
+        ['nav-badge-hardware', 'mobile-badge-hardware'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = hwCount;
+        });
+        ['nav-badge-software', 'mobile-badge-software'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = swCount;
+        });
+        ['nav-badge-maintenance', 'mobile-badge-maintenance'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = mntCount;
+        });
+      }
+
+      function renderAuthenticatedShell() {
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+
+        ['sidebar', 'mobile'].forEach(prefix => {
+          const av = document.getElementById(`${prefix}-user-avatar`);
+          const nm = document.getElementById(`${prefix}-user-name`);
+          const rl = document.getElementById(`${prefix}-user-role`);
+          if (av) av.textContent = currentUser.initials;
+          if (nm) nm.textContent = currentUser.shortName;
+          if (rl) rl.textContent = currentUser.role;
+        });
+
+        updateNavBadges();
+        navigateTo(currentView || 'dashboard');
+      }
+
+      /* ---------------------------------------------------------------------
+         9. МОДУЛЬ 1: ОГЛЯД ПІДРОЗДІЛУ (DASHBOARD)
+         --------------------------------------------------------------------- */
+      function renderDashboard() {
+        updateNavBadges();
+        const hw = appState.hardware;
+        const sw = appState.software;
+        const mnt = appState.maintenance;
+
+        const totalHw = hw.length;
+        const activeHw = hw.filter(i => i.status === 'active').length;
+        const maintHw = hw.filter(i => i.status === 'maint').length;
+        const reserveHw = hw.filter(i => i.status === 'reserve').length;
+        const retiredHw = hw.filter(i => i.status === 'retired').length;
+
+        const totalHwValue = hw.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+        const totalSwValue = sw.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+        const totalSeatsUsed = sw.reduce((sum, i) => sum + (Number(i.seatsUsed) || 0), 0);
+        const totalSeatsAll = sw.reduce((sum, i) => sum + (Number(i.seatsTotal) || 0), 0);
+        const openMnt = mnt.filter(m => m.status !== 'Виконано').length;
+
+        const kpiGrid = document.getElementById('dashboard-kpi-grid');
+        kpiGrid.innerHTML = `
+          <div class="surface-card card-noble-top rounded-xl border border-hairline p-5">
+            <div class="flex items-center justify-between">
+              <span class="font-display text-[11px] font-bold uppercase tracking-wider text-ink-muted">Одиниць техніки</span>
+              <i data-lucide="monitor" class="w-4 h-4 text-burgundy"></i>
+            </div>
+            <div class="font-display font-extrabold text-2xl sm:text-3xl text-ink mt-2">${totalHw}</div>
+            <div class="text-xs text-ink-secondary mt-1.5">
+              У роботі: <strong class="text-ink">${activeHw}</strong> • Резерв: <strong class="text-ink">${reserveHw}</strong>
+            </div>
+          </div>
+
+          <div class="surface-card card-noble-top rounded-xl border border-hairline p-5">
+            <div class="flex items-center justify-between">
+              <span class="font-display text-[11px] font-bold uppercase tracking-wider text-ink-muted">Балансова вартість</span>
+              <i data-lucide="wallet" class="w-4 h-4 text-gold"></i>
+            </div>
+            <div class="font-display font-extrabold text-2xl sm:text-3xl text-ink mt-2">${formatCurrency(totalHwValue + totalSwValue)}</div>
+            <div class="text-xs text-ink-secondary mt-1.5">
+              Техніка: ${formatCurrency(totalHwValue)} • ПЗ: ${formatCurrency(totalSwValue)}
+            </div>
+          </div>
+
+          <div class="surface-card card-noble-top rounded-xl border border-hairline p-5">
+            <div class="flex items-center justify-between">
+              <span class="font-display text-[11px] font-bold uppercase tracking-wider text-ink-muted">Ліцензії та квоти ПЗ</span>
+              <i data-lucide="key-round" class="w-4 h-4 text-gold"></i>
+            </div>
+            <div class="font-display font-extrabold text-2xl sm:text-3xl text-ink mt-2">${totalSeatsUsed} <span class="text-base font-normal text-ink-muted">/ ${totalSeatsAll}</span></div>
+            <div class="text-xs text-ink-secondary mt-1.5">
+              Пакетів ПЗ на обліку: <strong class="text-ink">${sw.length}</strong>
+            </div>
+          </div>
+
+          <div class="surface-card card-noble-top rounded-xl border border-hairline p-5">
+            <div class="flex items-center justify-between">
+              <span class="font-display text-[11px] font-bold uppercase tracking-wider text-ink-muted">Сервіс та заявки ТО</span>
+              <i data-lucide="wrench" class="w-4 h-4 text-burgundy"></i>
+            </div>
+            <div class="font-display font-extrabold text-2xl sm:text-3xl text-ink mt-2">${openMnt} <span class="text-sm font-medium text-ink-muted">активних</span></div>
+            <div class="text-xs text-ink-secondary mt-1.5">
+              Усього актів у журналі: <strong class="text-ink">${mnt.length}</strong>
+            </div>
+          </div>
+        `;
+
+        const categories = ['Ноутбук', 'Робоча станція', 'Монітор', 'Сервер / Мережа', 'БФП / Периферія'];
+        const catContainer = document.getElementById('dashboard-categories-chart');
+        catContainer.innerHTML = categories.map(cat => {
+          const count = hw.filter(i => i.category === cat).length;
+          const pct = totalHw > 0 ? Math.round((count / totalHw) * 100) : 0;
+          return `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-ink">${escapeHtml(cat)}</span>
+                <span class="font-mono text-ink-secondary">${count} од. (${pct}%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full surface-elevated border border-hairline overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-[#8B1538] to-[#D4AF5A] transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const statusSummary = document.getElementById('dashboard-status-summary');
+        statusSummary.innerHTML = `
+          <div class="p-3 rounded-xl status-active">
+            <div class="font-mono text-[11px] uppercase font-semibold">В експлуатації</div>
+            <div class="font-display font-extrabold text-xl mt-0.5">${activeHw}</div>
+          </div>
+          <div class="p-3 rounded-xl status-maint">
+            <div class="font-mono text-[11px] uppercase font-semibold">На ТО / Ремонті</div>
+            <div class="font-display font-extrabold text-xl mt-0.5">${maintHw}</div>
+          </div>
+          <div class="p-3 rounded-xl status-reserve">
+            <div class="font-mono text-[11px] uppercase font-semibold">У резерві</div>
+            <div class="font-display font-extrabold text-xl mt-0.5">${reserveHw}</div>
+          </div>
+          <div class="p-3 rounded-xl status-retired">
+            <div class="font-mono text-[11px] uppercase font-semibold">Списано</div>
+            <div class="font-display font-extrabold text-xl mt-0.5">${retiredHw}</div>
+          </div>
+        `;
+
+        const auditContainer = document.getElementById('dashboard-audit-log');
+        auditContainer.innerHTML = appState.auditLog.slice(0, 7).map(entry => `
+          <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-start sm:items-center gap-3 min-w-0">
+              <span class="badge-gold font-mono text-[10px] font-bold px-2 py-0.5 rounded shrink-0">${escapeHtml(entry.tag)}</span>
+              <span class="text-sm text-ink truncate">${escapeHtml(entry.action)}</span>
+            </div>
+            <div class="font-mono text-[11px] text-ink-muted shrink-0">
+              ${escapeHtml(entry.user)} • ${escapeHtml(entry.time)}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      /* ---------------------------------------------------------------------
+         10. МОДУЛЬ 2: КОМП'ЮТЕРНА ТЕХНІКА (HARDWARE CRUD + ПАСПОРТ + CSV)
+         --------------------------------------------------------------------- */
+      function getStatusBadgeHTML(status) {
+        switch (status) {
+          case 'active':
+            return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold status-active">● В експлуатації</span>';
+          case 'maint':
+            return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold status-maint">● На ТО / Ремонті</span>';
+          case 'reserve':
+            return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold status-reserve">● У резерві</span>';
+          case 'retired':
+          default:
+            return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold status-retired">● Списано</span>';
+        }
+      }
+
+      window.renderHardwareTable = function () {
+        const query = (document.getElementById('hw-search')?.value || '').trim().toLowerCase();
+        const catFilter = document.getElementById('hw-filter-category')?.value || 'all';
+        const statusFilter = document.getElementById('hw-filter-status')?.value || 'all';
+
+        const filtered = appState.hardware.filter(item => {
+          const matchesCat = catFilter === 'all' || item.category === catFilter;
+          const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
+          const haystack = `${item.invNumber} ${item.name} ${item.serial} ${item.specs} ${item.assignee} ${item.location}`.toLowerCase();
+          const matchesQuery = !query || haystack.includes(query);
+          return matchesCat && matchesStatus && matchesQuery;
+        });
+
+        const countEl = document.getElementById('hw-results-count');
+        if (countEl) countEl.textContent = `Знайдено об'єктів: ${filtered.length} із ${appState.hardware.length}`;
+
+        const tbody = document.getElementById('hw-table-body');
+        const mobileCards = document.getElementById('hw-mobile-cards');
+
+        if (!filtered.length) {
+          const emptyHTML = `
+            <div class="p-10 text-center space-y-2">
+              <i data-lucide="search-x" class="w-8 h-8 text-ink-muted mx-auto"></i>
+              <div class="text-sm font-semibold text-ink">За вказаними фільтрами техніку не знайдено</div>
+              <div class="text-xs text-ink-muted">Змініть параметри пошуку або додайте нову одиницю до реєстру.</div>
+            </div>
+          `;
+          if (tbody) tbody.innerHTML = `<tr><td colspan="7">${emptyHTML}</td></tr>`;
+          if (mobileCards) mobileCards.innerHTML = `<div class="surface-card rounded-xl border border-hairline">${emptyHTML}</div>`;
+          refreshIcons();
+          return;
+        }
+
+        if (tbody) {
+          tbody.innerHTML = filtered.map(item => `
+            <tr class="hover-surface transition">
+              <td class="py-3.5 px-4 align-top">
+                <button type="button" onclick="openHardwarePassport('${item.id}')" class="font-mono text-xs font-bold text-burgundy hover:underline cursor-pointer">
+                  ${escapeHtml(item.invNumber)}
+                </button>
+                <div class="font-mono text-[11px] text-ink-muted mt-0.5">S/N: ${escapeHtml(item.serial)}</div>
+              </td>
+              <td class="py-3.5 px-4 align-top max-w-xs">
+                <div class="font-semibold text-ink">${escapeHtml(item.name)}</div>
+                <div class="text-xs text-ink-secondary mt-0.5 line-clamp-1">${escapeHtml(item.specs)}</div>
+              </td>
+              <td class="py-3.5 px-4 align-top">
+                <span class="inline-block px-2.5 py-0.5 rounded surface-elevated border border-hairline text-xs text-ink-secondary">
+                  ${escapeHtml(item.category)}
+                </span>
+              </td>
+              <td class="py-3.5 px-4 align-top">
+                <div class="font-medium text-ink">${escapeHtml(item.assignee)}</div>
+                <div class="text-xs text-ink-muted mt-0.5">${escapeHtml(item.location)}</div>
+              </td>
+              <td class="py-3.5 px-4 align-top">
+                ${getStatusBadgeHTML(item.status)}
+                <div class="font-mono text-[10px] text-ink-muted mt-1">Звірка: ${escapeHtml(item.lastVerified || '—')}</div>
+              </td>
+              <td class="py-3.5 px-4 align-top text-right font-mono text-xs font-semibold text-ink">
+                ${formatCurrency(item.price)}
+              </td>
+              <td class="py-3.5 px-4 align-top text-right">
+                <div class="inline-flex items-center justify-end gap-1.5">
+                  <button type="button" onclick="openHardwarePassport('${item.id}')" title="Паспорт та QR" class="w-8 h-8 rounded-lg btn-ghost hover-border-gold flex items-center justify-center text-ink-secondary hover:text-gold cursor-pointer">
+                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" onclick="openHardwareModal('${item.id}')" title="Редагувати" class="w-8 h-8 rounded-lg btn-ghost hover-border-burgundy flex items-center justify-center text-ink-secondary hover:text-burgundy cursor-pointer">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" onclick="deleteHardware('${item.id}')" title="Видалити" class="w-8 h-8 rounded-lg btn-ghost hover-border-burgundy flex items-center justify-center text-ink-secondary hover:text-burgundy cursor-pointer">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `).join('');
+        }
+
+        if (mobileCards) {
+          mobileCards.innerHTML = filtered.map(item => `
+            <div class="surface-card rounded-xl border border-hairline p-4 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <button type="button" onclick="openHardwarePassport('${item.id}')" class="font-mono text-xs font-bold text-burgundy underline">
+                    ${escapeHtml(item.invNumber)}
+                  </button>
+                  <h3 class="font-display font-bold text-sm text-ink mt-0.5">${escapeHtml(item.name)}</h3>
+                </div>
+                ${getStatusBadgeHTML(item.status)}
+              </div>
+              <p class="text-xs text-ink-secondary">${escapeHtml(item.specs)}</p>
+              <div class="grid grid-cols-2 gap-2 pt-2 border-t border-hairline text-xs">
+                <div>
+                  <span class="text-ink-muted block">Відповідальний:</span>
+                  <span class="font-medium text-ink">${escapeHtml(item.assignee)}</span>
+                </div>
+                <div>
+                  <span class="text-ink-muted block">Локація:</span>
+                  <span class="font-medium text-ink">${escapeHtml(item.location)}</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-hairline">
+                <span class="font-mono text-xs font-bold text-ink">${formatCurrency(item.price)}</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="openHardwarePassport('${item.id}')" class="px-2.5 py-1.5 rounded-lg btn-ghost text-xs font-semibold">Паспорт / QR</button>
+                  <button type="button" onclick="openHardwareModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg btn-burgundy-tint text-xs font-semibold">Змінити</button>
+                </div>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        refreshIcons();
+      };
+
+      function getNextInventoryNumber() {
+        const nums = appState.hardware
+          .map(i => {
+            const m = String(i.invNumber).match(/(\d+)$/);
+            return m ? parseInt(m[1], 10) : 0;
+          });
+        const max = nums.length ? Math.max(...nums) : 0;
+        return `INV-2026-${String(max + 1).padStart(3, '0')}`;
+      }
+
+      window.openHardwareModal = function (id = null) {
+        const isEdit = Boolean(id);
+        const item = isEdit
+          ? appState.hardware.find(h => h.id === id)
+          : {
+              invNumber: getNextInventoryNumber(),
+              name: '',
+              category: 'Ноутбук',
+              serial: '',
+              specs: '',
+              assignee: '',
+              location: '',
+              status: 'active',
+              commissioned: getTodayISO(),
+              price: 35000,
+              notes: ''
+            };
+
+        if (!item) return;
+
+        openModal(
+          isEdit ? 'РЕДАГУВАННЯ ОБ\'ЄКТА' : 'НОВИЙ АКТИВ ПІДРОЗДІЛУ',
+          isEdit ? `Редагування ${item.invNumber}` : 'Постановка комп\'ютерної техніки на облік',
+          `
+            <form id="hw-modal-form" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Інвентарний номер *</label>
+                  <input type="text" id="f-hw-inv" required value="${escapeHtml(item.invNumber)}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Категорія *</label>
+                  <select id="f-hw-cat" class="w-full h-10 px-3 rounded-lg surface-input border text-sm">
+                    ${['Ноутбук', 'Робоча станція', 'Монітор', 'Сервер / Мережа', 'БФП / Периферія'].map(c =>
+                      `<option value="${c}" ${item.category === c ? 'selected' : ''}>${c}</option>`
+                    ).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Найменування / Модель *</label>
+                  <input type="text" id="f-hw-name" required placeholder="Напр. Dell Latitude 5550" value="${escapeHtml(item.name)}" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Серійний номер (S/N) *</label>
+                  <input type="text" id="f-hw-serial" required placeholder="SN-XXXXXXX" value="${escapeHtml(item.serial)}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Апаратна конфігурація</label>
+                <input type="text" id="f-hw-specs" placeholder="CPU, RAM, SSD, діагональ або порти" value="${escapeHtml(item.specs)}" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Матеріально відповідальний *</label>
+                  <input type="text" id="f-hw-assignee" required placeholder="Прізвище І. Б." value="${escapeHtml(item.assignee)}" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Кабінет / Розміщення *</label>
+                  <input type="text" id="f-hw-location" required placeholder="Каб. 302" value="${escapeHtml(item.location)}" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Статус</label>
+                  <select id="f-hw-status" class="w-full h-10 px-3 rounded-lg surface-input border text-sm">
+                    <option value="active" ${item.status === 'active' ? 'selected' : ''}>В експлуатації</option>
+                    <option value="maint" ${item.status === 'maint' ? 'selected' : ''}>На ТО / Ремонті</option>
+                    <option value="reserve" ${item.status === 'reserve' ? 'selected' : ''}>У резерві</option>
+                    <option value="retired" ${item.status === 'retired' ? 'selected' : ''}>Списано</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Вартість (грн)</label>
+                  <input type="number" id="f-hw-price" min="0" step="100" value="${Number(item.price) || 0}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Дата введення</label>
+                  <input type="date" id="f-hw-date" value="${escapeHtml(item.commissioned || getTodayISO())}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Технічні примітки</label>
+                <textarea id="f-hw-notes" rows="2" class="w-full p-3 rounded-lg surface-input border text-sm">${escapeHtml(item.notes || '')}</textarea>
+              </div>
+
+              <div class="pt-3 border-t border-hairline flex justify-end gap-2.5">
+                <button type="button" onclick="closeModal()" class="h-10 px-4 rounded-lg btn-ghost font-display text-xs font-bold uppercase tracking-wider cursor-pointer">Скасувати</button>
+                <button type="submit" class="h-10 px-5 rounded-lg btn-burgundy font-display text-xs font-bold uppercase tracking-wider cursor-pointer">
+                  ${isEdit ? 'Зберегти зміни' : 'Додати до реєстру'}
+                </button>
+              </div>
+            </form>
+          `
+        );
+
+        document.getElementById('hw-modal-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const payload = {
+            id: isEdit ? item.id : 'hw-' + Date.now(),
+            invNumber: document.getElementById('f-hw-inv').value.trim(),
+            category: document.getElementById('f-hw-cat').value,
+            name: document.getElementById('f-hw-name').value.trim(),
+            serial: document.getElementById('f-hw-serial').value.trim(),
+            specs: document.getElementById('f-hw-specs').value.trim() || 'Стандартна конфігурація',
+            assignee: document.getElementById('f-hw-assignee').value.trim(),
+            location: document.getElementById('f-hw-location').value.trim(),
+            status: document.getElementById('f-hw-status').value,
+            price: Number(document.getElementById('f-hw-price').value) || 0,
+            commissioned: document.getElementById('f-hw-date').value || getTodayISO(),
+            lastVerified: isEdit ? item.lastVerified : getTodayISO(),
+            notes: document.getElementById('f-hw-notes').value.trim()
+          };
+
+          if (isEdit) {
+            const idx = appState.hardware.findIndex(h => h.id === item.id);
+            if (idx !== -1) appState.hardware[idx] = payload;
+            addAuditEntry(`Оновлено картку техніки ${payload.invNumber} (${payload.name})`, 'РЕЄСТР');
+            showToast('Картку оновлено', `${payload.invNumber} успішно збережено.`, 'success');
+          } else {
+            appState.hardware.unshift(payload);
+            checkedQRSet.add(payload.invNumber);
+            addAuditEntry(`Поставлено на облік ${payload.invNumber} (${payload.name})`, 'НОВИЙ АКТИВ');
+            showToast('Техніку додано', `${payload.invNumber} зареєстровано в системі.`, 'success');
+          }
+
+          saveAppState();
+          closeModal();
+          updateNavBadges();
+          renderDashboard();
+          renderHardwareTable();
+          if (currentView === 'qr') renderQRSection();
+        });
+      };
+
+      window.openHardwarePassport = function (id) {
+        const item = appState.hardware.find(h => h.id === id);
+        if (!item) return;
+
+        const relatedMnt = appState.maintenance.filter(m => m.hwInv === item.invNumber);
+
+        openModal(
+          `ТЕХНІЧНИЙ ПАСПОРТ • ${item.invNumber}`,
+          item.name,
+          `
+            <div class="space-y-5">
+              <div class="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl surface-elevated border border-hairline">
+                <div class="qr-safe-surface shrink-0">
+                  <div id="passport-qr-box" class="qr-box w-28 h-28 flex items-center justify-center"></div>
+                </div>
+                <div class="flex-1 min-w-0 space-y-1.5 text-center sm:text-left">
+                  <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded badge-burgundy">${escapeHtml(item.invNumber)}</span>
+                    ${getStatusBadgeHTML(item.status)}
+                  </div>
+                  <div class="text-xs text-ink-secondary pt-1">${escapeHtml(item.specs)}</div>
+                  <div class="font-mono text-xs text-ink-muted">Серійний номер: <strong class="text-ink">${escapeHtml(item.serial)}</strong></div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div class="p-3 rounded-lg surface-elevated border border-hairline">
+                  <div class="text-xs text-ink-muted">Матеріально відповідальний</div>
+                  <div class="font-semibold text-ink mt-0.5">${escapeHtml(item.assignee)}</div>
+                </div>
+                <div class="p-3 rounded-lg surface-elevated border border-hairline">
+                  <div class="text-xs text-ink-muted">Місцезнаходження</div>
+                  <div class="font-semibold text-ink mt-0.5">${escapeHtml(item.location)}</div>
+                </div>
+                <div class="p-3 rounded-lg surface-elevated border border-hairline">
+                  <div class="text-xs text-ink-muted">Балансова вартість / Введення</div>
+                  <div class="font-mono font-semibold text-ink mt-0.5">${formatCurrency(item.price)} • ${escapeHtml(item.commissioned)}</div>
+                </div>
+                <div class="p-3 rounded-lg surface-elevated border border-hairline">
+                  <div class="text-xs text-ink-muted">Остання QR-інвентаризація</div>
+                  <div class="font-mono font-semibold text-gold mt-0.5">${escapeHtml(item.lastVerified || 'Не проводилась')}</div>
+                </div>
+              </div>
+
+              ${item.notes ? `
+                <div class="p-3.5 rounded-lg surface-elevated border border-hairline text-xs text-ink-secondary">
+                  <strong class="text-ink block mb-1">Примітки:</strong>
+                  ${escapeHtml(item.notes)}
+                </div>
+              ` : ''}
+
+              <div>
+                <div class="font-display text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
+                  Історія сервісного обслуговування (${relatedMnt.length})
+                </div>
+                ${relatedMnt.length ? `
+                  <div class="divide-y divide-hairline border border-hairline rounded-lg">
+                    ${relatedMnt.map(m => `
+                      <div class="p-3 text-xs flex items-center justify-between gap-2">
+                        <div>
+                          <span class="font-mono font-bold text-burgundy">${escapeHtml(m.actNumber)}</span>
+                          <span class="text-ink font-medium ml-1.5">${escapeHtml(m.type)}</span>
+                          <div class="text-ink-muted mt-0.5">${escapeHtml(m.description)}</div>
+                        </div>
+                        <span class="font-mono text-ink-muted shrink-0">${escapeHtml(m.date)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : '<div class="text-xs text-ink-muted p-3 rounded-lg surface-elevated border border-hairline">Записи про ремонт або ТО відсутні.</div>'}
+              </div>
+
+              <div class="pt-3 border-t border-hairline flex flex-wrap justify-between gap-2">
+                <button type="button" onclick="confirmInventoryAudit('${item.invNumber}'); closeModal();" class="h-10 px-4 rounded-lg btn-burgundy font-display text-xs font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  <span>Підтвердити наявність (Аудит)</span>
+                </button>
+                <button type="button" onclick="closeModal(); openHardwareModal('${item.id}');" class="h-10 px-4 rounded-lg btn-ghost font-display text-xs font-bold uppercase tracking-wider cursor-pointer">
+                  Редагувати паспорт
+                </button>
+              </div>
+            </div>
+          `
+        );
+
+        renderQRCodeInto(document.getElementById('passport-qr-box'), buildQRPayload(item), 112);
+      };
+
+      window.deleteHardware = function (id) {
+        const item = appState.hardware.find(h => h.id === id);
+        if (!item) return;
+        if (!confirm(`Видалити ${item.invNumber} (${item.name}) з реєстру підрозділу?`)) return;
+
+        appState.hardware = appState.hardware.filter(h => h.id !== id);
+        checkedQRSet.delete(item.invNumber);
+        addAuditEntry(`Видалено з реєстру ${item.invNumber} (${item.name})`, 'ВИДАЛЕННЯ');
+        saveAppState();
+        updateNavBadges();
+        renderHardwareTable();
+        renderDashboard();
+        showToast('Запис видалено', `${item.invNumber} вилучено з реєстру.`);
+      };
+
+      window.exportHardwareCSV = function () {
+        const headers = ['Інвентарний номер', 'Найменування', 'Категорія', 'Серійний номер', 'Конфігурація', 'Відповідальний', 'Кабінет', 'Статус', 'Вартість (грн)', 'Дата введення', 'Остання звірка'];
+        const statusMap = { active: 'В експлуатації', maint: 'На ТО / Ремонті', reserve: 'У резерві', retired: 'Списано' };
+
+        const rows = appState.hardware.map(i => [
+          i.invNumber,
+          i.name,
+          i.category,
+          i.serial,
+          i.specs,
+          i.assignee,
+          i.location,
+          statusMap[i.status] || i.status,
+          i.price,
+          i.commissioned,
+          i.lastVerified || ''
+        ].map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(';'));
+
+        const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `IT-Reestr_Technika_${getTodayISO()}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+
+        addAuditEntry('Експортовано реєстр комп\'ютерної техніки у формат CSV', 'ЕКСПОРТ');
+        showToast('Експорт завершено', 'Файл CSV сформовано з підтримкою кирилиці (UTF-8 BOM).', 'success');
+      };
+
+      /* ---------------------------------------------------------------------
+         11. МОДУЛЬ 3: QR-МІТКИ, ГЕНЕРАТОР, ДРУК ТА 3-РЕЖИМНИЙ СКАНЕР
+         --------------------------------------------------------------------- */
+      function buildQRPayload(item) {
+        return `IT-REESTR|${item.invNumber}|${item.serial}`;
+      }
+
+      function renderQRCodeInto(container, text, size = 120) {
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (typeof window.QRCode === 'function') {
+          try {
+            new window.QRCode(container, {
+              text: text,
+              width: size,
+              height: size,
+              colorDark: '#0B0D12',
+              colorLight: '#FFFFFF',
+              correctLevel: window.QRCode.CorrectLevel.M
+            });
+            return;
+          } catch (e) {
+            console.warn('QRCode.js fallback:', e);
+          }
+        }
+
+        container.innerHTML = `
+          <svg viewBox="0 0 100 100" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
+            <rect width="100" height="100" fill="#FFFFFF"/>
+            <rect x="10" y="10" width="24" height="24" fill="none" stroke="#0B0D12" stroke-width="5"/>
+            <rect x="17" y="17" width="10" height="10" fill="#0B0D12"/>
+            <rect x="66" y="10" width="24" height="24" fill="none" stroke="#0B0D12" stroke-width="5"/>
+            <rect x="73" y="17" width="10" height="10" fill="#0B0D12"/>
+            <rect x="10" y="66" width="24" height="24" fill="none" stroke="#0B0D12" stroke-width="5"/>
+            <rect x="17" y="73" width="10" height="10" fill="#0B0D12"/>
+            <rect x="44" y="14" width="12" height="12" fill="#8B1538"/>
+            <rect x="44" y="44" width="14" height="14" fill="#0B0D12"/>
+            <rect x="66" y="48" width="22" height="10" fill="#0B0D12"/>
+            <rect x="46" y="70" width="18" height="18" fill="#0B0D12"/>
+          </svg>
+        `;
+      }
+
+      function renderQRSection() {
+        const hw = appState.hardware;
+        if (!hw.length) return;
+
+        if (!hw.some(i => i.invNumber === selectedQRInv)) {
+          selectedQRInv = hw[0].invNumber;
+        }
+
+        const simSelect = document.getElementById('qr-sim-select');
+        if (simSelect) {
+          simSelect.innerHTML = hw.map(i =>
+            `<option value="${escapeHtml(i.invNumber)}">${escapeHtml(i.invNumber)} — ${escapeHtml(i.name)}</option>`
+          ).join('');
+        }
+
+        const activeItem = hw.find(i => i.invNumber === selectedQRInv) || hw[0];
+        document.getElementById('qr-preview-inv').textContent = activeItem.invNumber;
+        document.getElementById('qr-preview-name').textContent = activeItem.name;
+        document.getElementById('qr-preview-meta').textContent = `${activeItem.location} • ${activeItem.assignee}`;
+        renderQRCodeInto(document.getElementById('qr-preview-box'), buildQRPayload(activeItem), 120);
+
+        const listEl = document.getElementById('qr-items-list');
+        listEl.innerHTML = hw.map(item => {
+          const isSelected = item.invNumber === selectedQRInv;
+          const isChecked = checkedQRSet.has(item.invNumber);
+          return `
+            <div class="p-3 flex items-center justify-between gap-3 ${isSelected ? 'surface-elevated' : ''} hover-surface transition">
+              <div class="flex items-center gap-3 min-w-0">
+                <input
+                  type="checkbox"
+                  ${isChecked ? 'checked' : ''}
+                  onchange="toggleQRCheckbox('${escapeHtml(item.invNumber)}')"
+                  class="w-4 h-4 rounded accent-[#8B1538] cursor-pointer"
+                />
+                <button type="button" onclick="selectPreviewQR('${escapeHtml(item.invNumber)}')" class="text-left min-w-0 cursor-pointer">
+                  <div class="font-mono text-xs font-bold text-burgundy">${escapeHtml(item.invNumber)}</div>
+                  <div class="text-sm font-medium text-ink truncate">${escapeHtml(item.name)}</div>
+                </button>
+              </div>
+              <span class="font-mono text-[11px] text-ink-muted shrink-0">${escapeHtml(item.location.split(' ')[0])} ${escapeHtml(item.location.split(' ')[1] || '')}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      window.selectPreviewQR = function (invNumber) {
+        selectedQRInv = invNumber;
+        renderQRSection();
+      };
+
+      window.toggleQRCheckbox = function (invNumber) {
+        if (checkedQRSet.has(invNumber)) {
+          checkedQRSet.delete(invNumber);
+        } else {
+          checkedQRSet.add(invNumber);
+        }
+      };
+
+      window.toggleSelectAllQR = function () {
+        if (checkedQRSet.size === appState.hardware.length) {
+          checkedQRSet.clear();
+        } else {
+          checkedQRSet = new Set(appState.hardware.map(i => i.invNumber));
+        }
+        renderQRSection();
+      };
+
+      window.downloadCurrentQRPng = function () {
+        const box = document.getElementById('qr-preview-box');
+        const canvas = box ? box.querySelector('canvas') : null;
+        const img = box ? box.querySelector('img') : null;
+
+        let dataUrl = '';
+        if (canvas) {
+          dataUrl = canvas.toDataURL('image/png');
+        } else if (img && img.src) {
+          dataUrl = img.src;
+        }
+
+        if (!dataUrl) {
+          showToast('Увага', 'Не вдалося сформувати PNG-зображення QR-коду.', 'error');
+          return;
+        }
+
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = `QR_${selectedQRInv}.png`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        showToast('QR-етикетку збережено', `Файл QR_${selectedQRInv}.png завантажено.`, 'success');
+      };
+
+      window.printAllSelectedQR = function (printAll = false) {
+        const itemsToPrint = printAll
+          ? appState.hardware
+          : appState.hardware.filter(i => checkedQRSet.has(i.invNumber));
+
+        if (!itemsToPrint.length) {
+          showToast('Не обрано етикеток', 'Позначте хоча б одну одиницю техніки для друку.', 'error');
+          return;
+        }
+
+        const sheet = document.getElementById('print-sheet');
+        sheet.innerHTML = itemsToPrint.map((item, idx) => `
+          <div class="print-label-card flex items-center gap-4">
+            <div id="print-qr-${idx}" class="w-24 h-24 shrink-0 bg-white p-1 border border-gray-300"></div>
+            <div class="min-w-0 flex-1">
+              <div style="font-size:10px; font-weight:700; letter-spacing:0.08em; color:#8B1538;">ІТ-РЕЄСТР ПІДРОЗДІЛУ</div>
+              <div style="font-family:monospace; font-size:15px; font-weight:800; margin:2px 0;">${escapeHtml(item.invNumber)}</div>
+              <div style="font-size:13px; font-weight:700;">${escapeHtml(item.name)}</div>
+              <div style="font-size:11px; color:#4A505E; margin-top:2px;">S/N: ${escapeHtml(item.serial)}</div>
+              <div style="font-size:11px; color:#4A505E;">${escapeHtml(item.location)} • ${escapeHtml(item.assignee)}</div>
+            </div>
+          </div>
+        `).join('');
+
+        itemsToPrint.forEach((item, idx) => {
+          renderQRCodeInto(document.getElementById(`print-qr-${idx}`), buildQRPayload(item), 88);
+        });
+
+        setTimeout(() => {
+          window.print();
+        }, 180);
+      };
+
+      window.switchScannerMode = function (mode) {
+        if (mode !== 'camera') stopQRCamera();
+
+        ['camera', 'file', 'sim'].forEach(m => {
+          const tab = document.getElementById(`qr-tab-${m}`);
+          const panel = document.getElementById(`scanner-panel-${m}`);
+          if (tab) {
+            if (m === mode) {
+              tab.classList.add('btn-burgundy');
+              tab.classList.remove('text-ink-secondary');
+            } else {
+              tab.classList.remove('btn-burgundy');
+              tab.classList.add('text-ink-secondary');
+            }
+          }
+          if (panel) {
+            if (m === mode) panel.classList.remove('hidden');
+            else panel.classList.add('hidden');
+          }
+        });
+      };
+
+      window.startQRCamera = async function () {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Камера недоступна', 'Браузер не надає доступ до камери. Використайте режим «Фото / PNG» або «Симуляція».', 'error');
+          return;
+        }
+
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' }
+          });
+          const video = document.getElementById('qr-video');
+          video.srcObject = cameraStream;
+          await video.play();
+
+          video.classList.remove('hidden');
+          document.getElementById('qr-overlay-frame').classList.remove('hidden');
+          document.getElementById('qr-camera-placeholder').classList.add('hidden');
+          document.getElementById('btn-start-camera').classList.add('hidden');
+          document.getElementById('btn-stop-camera').classList.remove('hidden');
+
+          scanVideoFrameLoop();
+        } catch (err) {
+          showToast('Доступ до камери відхилено', 'Надайте дозвіл на камеру або скористайтеся вкладками «Фото / PNG» чи «Симуляція».', 'error');
+        }
+      };
+
+      window.stopQRCamera = function () {
+        if (scanAnimationId) {
+          cancelAnimationFrame(scanAnimationId);
+          scanAnimationId = null;
+        }
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(track => track.stop());
+          cameraStream = null;
+        }
+        const video = document.getElementById('qr-video');
+        if (video) {
+          video.pause();
+          video.srcObject = null;
+          video.classList.add('hidden');
+        }
+        const frame = document.getElementById('qr-overlay-frame');
+        const placeholder = document.getElementById('qr-camera-placeholder');
+        const btnStart = document.getElementById('btn-start-camera');
+        const btnStop = document.getElementById('btn-stop-camera');
+
+        if (frame) frame.classList.add('hidden');
+        if (placeholder) placeholder.classList.remove('hidden');
+        if (btnStart) btnStart.classList.remove('hidden');
+        if (btnStop) btnStop.classList.add('hidden');
+      };
+
+      function scanVideoFrameLoop() {
+        const video = document.getElementById('qr-video');
+        const canvas = document.getElementById('qr-canvas');
+        if (!video || !canvas || !cameraStream) return;
+
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+          if (typeof window.jsQR === 'function') {
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = window.jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
+            if (code && code.data) {
+              stopQRCamera();
+              processDecodedQR(code.data);
+              return;
+            }
+          }
+        }
+        scanAnimationId = requestAnimationFrame(scanVideoFrameLoop);
+      }
+
+      window.handleQRImageUpload = function (event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const img = new Image();
+          img.onload = function () {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+
+            if (typeof window.jsQR === 'function') {
+              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const decoded = window.jsQR(imageData.data, imageData.width, imageData.height);
+              if (decoded && decoded.data) {
+                processDecodedQR(decoded.data);
+              } else {
+                showToast('QR-код не розпізнано', 'Переконайтеся, що зображення чітке та містить QR-мітку ІТ-РЕЄСТР.', 'error');
+              }
+            }
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+        event.target.value = '';
+      };
+
+      window.simulateQRScan = function () {
+        const inv = document.getElementById('qr-sim-select')?.value;
+        const item = appState.hardware.find(i => i.invNumber === inv);
+        if (item) {
+          processDecodedQR(buildQRPayload(item));
+        }
+      };
+
+      function processDecodedQR(rawData) {
+        let invNumber = rawData.trim();
+        if (invNumber.startsWith('IT-REESTR|')) {
+          invNumber = invNumber.split('|')[1] || invNumber;
+        }
+
+        const item = appState.hardware.find(h => h.invNumber.toLowerCase() === invNumber.toLowerCase());
+        const resultBox = document.getElementById('qr-scan-result');
+        resultBox.classList.remove('hidden');
+
+        if (!item) {
+          resultBox.innerHTML = `
+            <div class="flex items-start gap-3">
+              <i data-lucide="alert-triangle" class="w-5 h-5 text-burgundy shrink-0 mt-0.5"></i>
+              <div>
+                <div class="font-display font-bold text-sm text-ink">Невідома QR-мітка</div>
+                <div class="font-mono text-xs text-ink-secondary mt-0.5">Зчитано код: ${escapeHtml(rawData)}</div>
+                <div class="text-xs text-ink-muted mt-1">Об'єкт із таким інвентарним номером відсутній у базі підрозділу.</div>
+              </div>
+            </div>
+          `;
+          refreshIcons();
+          return;
+        }
+
+        resultBox.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="badge-gold font-mono text-[10px] font-bold px-2 py-0.5 rounded">МІТКУ РОЗПІЗНАНО</span>
+              <h3 class="font-display font-bold text-base text-ink mt-1">${escapeHtml(item.invNumber)} — ${escapeHtml(item.name)}</h3>
+              <p class="text-xs text-ink-secondary mt-0.5">${escapeHtml(item.location)} • Відповідальний: ${escapeHtml(item.assignee)}</p>
+            </div>
+            ${getStatusBadgeHTML(item.status)}
+          </div>
+          <div class="pt-2 flex flex-wrap gap-2">
+            <button type="button" onclick="confirmInventoryAudit('${escapeHtml(item.invNumber)}')" class="h-9 px-3.5 rounded-lg btn-burgundy font-display text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+              <span>Підтвердити наявність на місці</span>
+            </button>
+            <button type="button" onclick="openHardwarePassport('${item.id}')" class="h-9 px-3.5 rounded-lg btn-ghost font-display text-[11px] font-bold uppercase tracking-wider cursor-pointer">
+              Відкрити паспорт
+            </button>
+          </div>
+        `;
+        refreshIcons();
+        showToast('QR-код розпізнано', `Знайдено актив: ${item.invNumber} (${item.name})`, 'success');
+      }
+
+      window.confirmInventoryAudit = function (invNumber) {
+        const item = appState.hardware.find(h => h.invNumber === invNumber);
+        if (!item) return;
+
+        item.lastVerified = getTodayISO();
+        addAuditEntry(`QR-підтвердження наявності: ${item.invNumber} (${item.name}) у ${item.location}`, 'QR-СКАН');
+        saveAppState();
+        renderHardwareTable();
+        renderDashboard();
+        showToast('Інвентаризацію підтверджено', `Дату звірки для ${item.invNumber} оновлено на ${item.lastVerified}.`, 'success');
+      };
+
+      /* ---------------------------------------------------------------------
+         12. МОДУЛЬ 4: ЛІЦЕНЗІЇ ТА ПРОГРАМНЕ ЗАБЕЗПЕЧЕННЯ (SOFTWARE)
+         --------------------------------------------------------------------- */
+      window.renderSoftwareTable = function () {
+        const query = (document.getElementById('sw-search')?.value || '').trim().toLowerCase();
+        const filtered = appState.software.filter(s => {
+          const hay = `${s.name} ${s.vendor} ${s.type}`.toLowerCase();
+          return !query || hay.includes(query);
+        });
+
+        const tbody = document.getElementById('sw-table-body');
+        if (!tbody) return;
+
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-sm text-ink-muted">Ліцензії за вашим запитом не знайдено.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(sw => {
+          const pct = sw.seatsTotal > 0 ? Math.min(100, Math.round((sw.seatsUsed / sw.seatsTotal) * 100)) : 0;
+          const isRevealed = revealedKeys.has(sw.id);
+          const displayKey = isRevealed ? sw.key : sw.key.replace(/[A-Z0-9](?=.{4})/g, '•');
+
+          return `
+            <tr class="hover-surface transition">
+              <td class="py-3.5 px-4 align-top">
+                <div class="font-semibold text-ink">${escapeHtml(sw.name)}</div>
+                <div class="text-xs text-ink-muted mt-0.5">${escapeHtml(sw.vendor)}</div>
+              </td>
+              <td class="py-3.5 px-4 align-top">
+                <span class="px-2.5 py-0.5 rounded surface-elevated border border-hairline text-xs text-ink-secondary">${escapeHtml(sw.type)}</span>
+              </td>
+              <td class="py-3.5 px-4 align-top">
+                <div class="inline-flex items-center gap-1.5">
+                  <code class="font-mono text-xs px-2 py-1 rounded surface-elevated border border-hairline text-ink">${escapeHtml(displayKey)}</code>
+                  <button type="button" onclick="toggleRevealKey('${sw.id}')" title="Показати/приховати ключ" class="w-7 h-7 rounded btn-ghost flex items-center justify-center text-ink-muted hover:text-ink cursor-pointer">
+                    <i data-lucide="${isRevealed ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" onclick="copyLicenseKey('${escapeHtml(sw.key)}')" title="Копіювати ключ" class="w-7 h-7 rounded btn-ghost flex items-center justify-center text-ink-muted hover:text-gold cursor-pointer">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 align-top w-44">
+                <div class="flex justify-between font-mono text-xs mb-1">
+                  <span class="text-ink font-semibold">${sw.seatsUsed} / ${sw.seatsTotal}</span>
+                  <span class="text-ink-muted">${pct}%</span>
+                </div>
+                <div class="w-full h-2 rounded-full surface-elevated border border-hairline overflow-hidden">
+                  <div class="h-full bg-[#8B1538]" style="width: ${pct}%"></div>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 align-top font-mono text-xs text-ink-secondary">
+                ${escapeHtml(sw.expires)}
+              </td>
+              <td class="py-3.5 px-4 align-top text-right font-mono text-xs font-semibold text-ink">
+                ${formatCurrency(sw.price)}
+              </td>
+              <td class="py-3.5 px-4 align-top text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  <button type="button" onclick="openSoftwareModal('${sw.id}')" title="Редагувати" class="w-8 h-8 rounded-lg btn-ghost hover-border-burgundy flex items-center justify-center text-ink-secondary hover:text-burgundy cursor-pointer">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" onclick="deleteSoftware('${sw.id}')" title="Видалити" class="w-8 h-8 rounded-lg btn-ghost hover-border-burgundy flex items-center justify-center text-ink-secondary hover:text-burgundy cursor-pointer">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        refreshIcons();
+      };
+
+      window.toggleRevealKey = function (id) {
+        if (revealedKeys.has(id)) revealedKeys.delete(id);
+        else revealedKeys.add(id);
+        renderSoftwareTable();
+      };
+
+      window.copyLicenseKey = function (key) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(key).then(() => {
+            showToast('Ключ скопійовано', 'Ліцензійний ключ поміщено у буфер обміну.', 'success');
+          });
+        } else {
+          showToast('Ліцензійний ключ', key);
+        }
+      };
+
+      window.openSoftwareModal = function (id = null) {
+        const isEdit = Boolean(id);
+        const item = isEdit
+          ? appState.software.find(s => s.id === id)
+          : {
+              name: '',
+              vendor: '',
+              type: 'Корпоративна (MAK)',
+              key: '',
+              seatsUsed: 1,
+              seatsTotal: 10,
+              expires: '2027-12-31',
+              price: 15000
+            };
+        if (!item) return;
+
+        openModal(
+          isEdit ? 'РЕДАГУВАННЯ ЛІЦЕНЗІЇ' : 'НОВИЙ ПАКЕТ ПЗ',
+          isEdit ? item.name : 'Реєстрація програмного забезпечення',
+          `
+            <form id="sw-modal-form" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Назва ПЗ *</label>
+                  <input type="text" id="f-sw-name" required value="${escapeHtml(item.name)}" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Видавець / Вендор *</label>
+                  <input type="text" id="f-sw-vendor" required value="${escapeHtml(item.vendor)}" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Тип ліцензування</label>
+                  <input type="text" id="f-sw-type" value="${escapeHtml(item.type)}" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Ключ / Ідентифікатор *</label>
+                  <input type="text" id="f-sw-key" required value="${escapeHtml(item.key)}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Зайнято</label>
+                  <input type="number" id="f-sw-used" min="0" value="${item.seatsUsed}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Усього місць</label>
+                  <input type="number" id="f-sw-total" min="1" value="${item.seatsTotal}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Дійсна до</label>
+                  <input type="text" id="f-sw-expires" value="${escapeHtml(item.expires)}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Вартість (грн)</label>
+                  <input type="number" id="f-sw-price" min="0" value="${item.price}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-hairline flex justify-end gap-2.5">
+                <button type="button" onclick="closeModal()" class="h-10 px-4 rounded-lg btn-ghost font-display text-xs font-bold uppercase tracking-wider cursor-pointer">Скасувати</button>
+                <button type="submit" class="h-10 px-5 rounded-lg btn-burgundy font-display text-xs font-bold uppercase tracking-wider cursor-pointer">Зберегти</button>
+              </div>
+            </form>
+          `
+        );
+
+        document.getElementById('sw-modal-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const payload = {
+            id: isEdit ? item.id : 'sw-' + Date.now(),
+            name: document.getElementById('f-sw-name').value.trim(),
+            vendor: document.getElementById('f-sw-vendor').value.trim(),
+            type: document.getElementById('f-sw-type').value.trim(),
+            key: document.getElementById('f-sw-key').value.trim(),
+            seatsUsed: Number(document.getElementById('f-sw-used').value) || 0,
+            seatsTotal: Number(document.getElementById('f-sw-total').value) || 1,
+            expires: document.getElementById('f-sw-expires').value.trim() || 'Безстрокова',
+            price: Number(document.getElementById('f-sw-price').value) || 0
+          };
+
+          if (isEdit) {
+            const idx = appState.software.findIndex(s => s.id === item.id);
+            if (idx !== -1) appState.software[idx] = payload;
+            addAuditEntry(`Оновлено ліцензію ПЗ: ${payload.name}`, 'ЛІЦЕНЗІЇ');
+          } else {
+            appState.software.unshift(payload);
+            addAuditEntry(`Додано ліцензію ПЗ: ${payload.name}`, 'ЛІЦЕНЗІЇ');
+          }
+
+          saveAppState();
+          closeModal();
+          updateNavBadges();
+          renderSoftwareTable();
+          renderDashboard();
+          showToast('Ліцензію збережено', `${payload.name} оновлено в реєстрі ПЗ.`, 'success');
+        });
+      };
+
+      window.deleteSoftware = function (id) {
+        const sw = appState.software.find(s => s.id === id);
+        if (!sw || !confirm(`Видалити ліцензію "${sw.name}"?`)) return;
+        appState.software = appState.software.filter(s => s.id !== id);
+        addAuditEntry(`Видалено ліцензію ПЗ: ${sw.name}`, 'ЛІЦЕНЗІЇ');
+        saveAppState();
+        updateNavBadges();
+        renderSoftwareTable();
+        renderDashboard();
+      };
+
+      /* ---------------------------------------------------------------------
+         13. МОДУЛЬ 5: ЖУРНАЛ ОБСЛУГОВУВАННЯ ТА ТО (MAINTENANCE)
+         --------------------------------------------------------------------- */
+      window.renderMaintenanceTable = function () {
+        const query = (document.getElementById('mnt-search')?.value || '').trim().toLowerCase();
+        const statusFilter = document.getElementById('mnt-filter-status')?.value || 'all';
+
+        const filtered = appState.maintenance.filter(m => {
+          const matchesStatus = statusFilter === 'all' || m.status === statusFilter;
+          const hay = `${m.actNumber} ${m.hwInv} ${m.hwName} ${m.type} ${m.description} ${m.technician}`.toLowerCase();
+          return matchesStatus && (!query || hay.includes(query));
+        });
+
+        const tbody = document.getElementById('mnt-table-body');
+        if (!tbody) return;
+
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-sm text-ink-muted">Записів технічного обслуговування не знайдено.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(m => {
+          const badgeClass = m.status === 'Виконано'
+            ? 'status-active'
+            : m.status === 'В роботі'
+              ? 'status-maint'
+              : 'status-reserve';
+
+          return `
+            <tr class="hover-surface transition">
+              <td class="py-3.5 px-4 align-top">
+                <div class="font-mono text-xs font-bold text-burgundy">${escapeHtml(m.actNumber)}</div>
+                <div class="font-mono text-[11px] text-ink-muted mt-0.5">${escapeHtml(m.date)}</div>
+              </td>
+              <td class="py-3.5 px-4 align-top">
+                <div class="font-mono text-xs font-semibold text-gold">${escapeHtml(m.hwInv)}</div>
+                <div class="text-sm font-medium text-ink mt-0.5">${escapeHtml(m.hwName)}</div>
+              </td>
+              <td class="py-3.5 px-4 align-top max-w-sm">
+                <div class="font-semibold text-xs text-ink">${escapeHtml(m.type)}</div>
+                <div class="text-xs text-ink-secondary mt-0.5">${escapeHtml(m.description)}</div>
+              </td>
+              <td class="py-3.5 px-4 align-top text-xs text-ink">
+                ${escapeHtml(m.technician)}
+              </td>
+              <td class="py-3.5 px-4 align-top">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold ${badgeClass}">
+                  ${escapeHtml(m.status)}
+                </span>
+              </td>
+              <td class="py-3.5 px-4 align-top text-right font-mono text-xs font-semibold text-ink">
+                ${formatCurrency(m.cost)}
+              </td>
+              <td class="py-3.5 px-4 align-top text-right">
+                ${m.status !== 'Виконано' ? `
+                  <button type="button" onclick="completeMaintenanceAct('${m.id}')" class="px-2.5 py-1.5 rounded-lg btn-burgundy-tint text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer">
+                    Закрити акт
+                  </button>
+                ` : '<span class="text-xs text-ink-muted font-mono">Закрито</span>'}
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        refreshIcons();
+      };
+
+      window.completeMaintenanceAct = function (id) {
+        const act = appState.maintenance.find(m => m.id === id);
+        if (!act) return;
+        act.status = 'Виконано';
+
+        const hw = appState.hardware.find(h => h.invNumber === act.hwInv);
+        if (hw && hw.status === 'maint') {
+          hw.status = 'active';
+        }
+
+        addAuditEntry(`Закрито акт ТО ${act.actNumber} для ${act.hwInv} (${act.hwName})`, 'СЕРВІС');
+        saveAppState();
+        renderMaintenanceTable();
+        renderHardwareTable();
+        renderDashboard();
+        showToast('Акт ТО закрито', `Техніку ${act.hwInv} переведено у статус «В експлуатації».`, 'success');
+      };
+
+      window.openMaintenanceModal = function () {
+        const nextNum = `SRV-2026-${String(appState.maintenance.length + 12).padStart(3, '0')}`;
+        const hwOptions = appState.hardware.map(h =>
+          `<option value="${escapeHtml(h.invNumber)}">${escapeHtml(h.invNumber)} — ${escapeHtml(h.name)}</option>`
+        ).join('');
+
+        openModal(
+          'НОВИЙ АКТ ОБСЛУГОВУВАННЯ',
+          'Реєстрація сервісних робіт / ТО',
+          `
+            <form id="mnt-modal-form" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Номер акту</label>
+                  <input type="text" id="f-mnt-act" required value="${nextNum}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Дата робіт</label>
+                  <input type="date" id="f-mnt-date" required value="${getTodayISO()}" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Об'єкт комп'ютерної техніки *</label>
+                <select id="f-mnt-hw" class="w-full h-10 px-3 rounded-lg surface-input border text-sm">
+                  ${hwOptions}
+                </select>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Тип робіт</label>
+                  <select id="f-mnt-type" class="w-full h-10 px-3 rounded-lg surface-input border text-sm">
+                    <option value="Профілактичне ТО">Профілактичне ТО</option>
+                    <option value="Діагностика та ремонт">Діагностика та ремонт</option>
+                    <option value="Модернізація (Upgrade)">Модернізація (Upgrade)</option>
+                    <option value="Заміна витратних матеріалів">Заміна витратних матеріалів</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Статус заявки</label>
+                  <select id="f-mnt-status" class="w-full h-10 px-3 rounded-lg surface-input border text-sm">
+                    <option value="В роботі">В роботі (перевести техніку на ТО)</option>
+                    <option value="Очікує запчастини">Очікує запчастини</option>
+                    <option value="Виконано">Виконано одразу</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Опис виконаних або запланованих робіт *</label>
+                <textarea id="f-mnt-desc" required rows="3" placeholder="Деталі діагностики, замінені вузли..." class="w-full p-3 rounded-lg surface-input border text-sm"></textarea>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Виконавець</label>
+                  <input type="text" id="f-mnt-tech" value="${escapeHtml(currentUser ? currentUser.shortName : 'Бондаренко Т. І.')}" class="w-full h-10 px-3 rounded-lg surface-input border text-sm" />
+                </div>
+                <div>
+                  <label class="block font-display text-[11px] font-bold uppercase tracking-wider text-ink-secondary mb-1.5">Витрати на комплектуючі (грн)</label>
+                  <input type="number" id="f-mnt-cost" min="0" value="0" class="w-full h-10 px-3 rounded-lg surface-input border font-mono text-sm" />
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-hairline flex justify-end gap-2.5">
+                <button type="button" onclick="closeModal()" class="h-10 px-4 rounded-lg btn-ghost font-display text-xs font-bold uppercase tracking-wider cursor-pointer">Скасувати</button>
+                <button type="submit" class="h-10 px-5 rounded-lg btn-burgundy font-display text-xs font-bold uppercase tracking-wider cursor-pointer">Зареєструвати акт</button>
+              </div>
+            </form>
+          `
+        );
+
+        document.getElementById('mnt-modal-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const hwInv = document.getElementById('f-mnt-hw').value;
+          const hwItem = appState.hardware.find(h => h.invNumber === hwInv);
+          const status = document.getElementById('f-mnt-status').value;
+
+          const newAct = {
+            id: 'mnt-' + Date.now(),
+            actNumber: document.getElementById('f-mnt-act').value.trim(),
+            date: document.getElementById('f-mnt-date').value,
+            hwInv,
+            hwName: hwItem ? hwItem.name : hwInv,
+            type: document.getElementById('f-mnt-type').value,
+            status,
+            description: document.getElementById('f-mnt-desc').value.trim(),
+            technician: document.getElementById('f-mnt-tech').value.trim(),
+            cost: Number(document.getElementById('f-mnt-cost').value) || 0
+          };
+
+          if (hwItem && status !== 'Виконано') {
+            hwItem.status = 'maint';
+          }
+
+          appState.maintenance.unshift(newAct);
+          addAuditEntry(`Зареєстровано акт ТО ${newAct.actNumber} (${newAct.hwInv})`, 'СЕРВІС');
+          saveAppState();
+          closeModal();
+          updateNavBadges();
+          renderMaintenanceTable();
+          renderHardwareTable();
+          renderDashboard();
+          showToast('Акт ТО створено', `${newAct.actNumber} додано до журналу обслуговування.`, 'success');
+        });
+      };
+
+      /* ---------------------------------------------------------------------
+         14. МОДАЛЬНІ ВІКНА ТА СКИДАННЯ ДЕМО-ДАНИХ
+         --------------------------------------------------------------------- */
+      function openModal(subtitle, title, bodyHTML) {
+        stopFaceCamera();
+        document.getElementById('modal-subtitle').textContent = subtitle;
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').innerHTML = bodyHTML;
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+        refreshIcons();
+      }
+
+      window.closeModal = function () {
+        stopFaceCamera();
+        document.getElementById('modal-backdrop').classList.add('hidden');
+      };
+
+      window.handleBackdropClick = function (event) {
+        if (event.target && event.target.id === 'modal-backdrop') {
+          closeModal();
+        }
+      };
+
+      window.resetDemoDatabase = function () {
+        if (!confirm('Відновити початковий демонстраційний набір техніки, ліцензій та актів ТО?')) return;
+        appState = getDefaultState();
+        saveAppState();
+        checkedQRSet = new Set(appState.hardware.slice(0, 4).map(i => i.invNumber));
+        updateNavBadges();
+        renderDashboard();
+        showToast('Демо-дані відновлено', 'Базу даних підрозділу повернено до еталонного стану.', 'success');
+      };
+
+      /* ---------------------------------------------------------------------
+         15. ІНІЦІАЛІЗАЦІЯ ЗАСТОСУНКУ ПРИ ЗАВАНТАЖЕННІ
+         --------------------------------------------------------------------- */
+      document.addEventListener('DOMContentLoaded', () => {
+        startSplashSequence();
+
+        const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+        syncThemeUI(currentTheme);
+        setupLoginHandlers();
+        updateFaceIDBadgeUI();
+
+        if (currentUser) {
+          renderAuthenticatedShell();
+        } else {
+          document.getElementById('login-screen').classList.remove('hidden');
+          document.getElementById('app-shell').classList.add('hidden');
+        }
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            window.dismissSplashScreen();
+            closeModal();
+            closeMobileDrawer();
+          }
+        });
+
+        refreshIcons();
+      });
+    })();
+  </script>
+</body>
+</html>
